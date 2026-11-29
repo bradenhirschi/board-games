@@ -1349,3 +1349,86 @@ button {
   margin-top: 20px !important;
   text-align: center;
 }
+
+/* ---------- Playing against the bot ---------- */
+
+.trp-bot-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--trp-orange);
+  color: #1a0d02;
+  font: 800 11px/1.5 var(--trp-cond);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+/* What the bot changed on its last turn. */
+.trp-hex-mark {
+  fill: none;
+  stroke: var(--trp-orange);
+  stroke-width: 12;
+  stroke-dasharray: 26 14;
+  pointer-events: none;
+}
+
+.trp-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--trp-orange);
+  border-radius: 4px;
+  background: rgb(27 25 32 / 0.85);
+  font-size: 13px;
+  line-height: 1.3;
+  list-style: none;
+}
+
+.trp-thinking::after {
+  content: "…";
+  display: inline-block;
+  animation: trp-dots 1s steps(4) infinite;
+  width: 1.2em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+@keyframes trp-dots {
+  from {
+    width: 0;
+  }
+}
+
+.trp-research-end:disabled {
+  cursor: default;
+}
+
+/* Human / Bot switch on the setup page. */
+.trp-seg {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 10px;
+  background: #0f0e13;
+}
+
+.trp-seg button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--trp-muted);
+  font: 700 14px var(--trp-cond);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.trp-seg button.on {
+  background: var(--trp-panel-light);
+  color: var(--trp-text);
+}

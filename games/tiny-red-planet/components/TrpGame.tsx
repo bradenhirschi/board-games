@@ -27,6 +27,7 @@ import {
 } from "@/games/tiny-red-planet/lib/engine";
 import { CityIcon, CreditIcon, CUBE_LABEL, CubeIcon, TagIcon, TokenIcon } from "./Icons";
 import { MAPS } from "@/games/tiny-red-planet/lib/maps";
+import { isBot } from "@/games/tiny-red-planet/lib/bot";
 import { MarsBoard } from "./MarsBoard";
 import Rules from "./Rules";
 import { ProjectCard, ProjectRow } from "./ProjectCard";
@@ -39,11 +40,17 @@ export default function TrpGame({
   onAct,
   onMenu,
   onNewGame,
+  recap = [],
+  marks = [],
 }: {
   game: GameState;
   onAct: (a: Action) => void;
   onMenu: () => void;
   onNewGame: () => void;
+  /** What the bot did since a human last acted. */
+  recap?: string[];
+  /** Hexes the bot changed since a human last acted (ringed on the board). */
+  marks?: number[];
 }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [rules, setRules] = useState(false);
@@ -51,6 +58,8 @@ export default function TrpGame({
   const [moving, setMoving] = useState<number | null>(null);
   const seat = actor(game);
   const step = game.pending[0] as Step | undefined;
+  /** The computer is playing this move: the screen just watches. */
+  const botTurn = seat !== null && isBot(game, seat);
 
   const act = (a: Action) => {
     setSheet(null);
@@ -61,7 +70,9 @@ export default function TrpGame({
   // What the board lets the player tap now.
   let targets: number[] = [];
   let onHex: ((hex: number) => void) | undefined;
-  if (seat !== null && game.phase.t === "firstCity") {
+  if (botTurn) {
+    // Nothing to tap while the bot plays.
+  } else if (seat !== null && game.phase.t === "firstCity") {
     targets = cityHexes(game);
     onHex = (hex) => act({ t: "hex", hex });
   } else if (seat !== null && step && (step.t === "place" || step.t === "remove")) {
@@ -103,14 +114,22 @@ export default function TrpGame({
       <SupplyBar game={game} />
 
       <div className="trp-board-wrap">
-        <MarsBoard game={game} targets={targets} selected={moving} onHex={targets.length ? onHex : undefined} />
+        <MarsBoard
+          game={game}
+          targets={targets}
+          selected={moving}
+          marks={marks}
+          onHex={targets.length ? onHex : undefined}
+        />
       </div>
 
       <section className="trp-panel" aria-live="polite">
         {game.phase.t === "gameOver" ? (
           <Results game={game} onNewGame={onNewGame} />
         ) : game.phase.t === "research" ? (
-          <Research game={game} seat={seat!} onAct={act} />
+          <Research game={game} seat={seat!} onAct={act} bot={botTurn} recap={recap} />
+        ) : botTurn ? (
+          <BotPanel game={game} seat={seat!} recap={recap} />
         ) : game.phase.t === "firstCity" ? (
           <Prompt game={game} seat={seat!}>
             Tap a hex for your first city.
@@ -119,11 +138,11 @@ export default function TrpGame({
         ) : step ? (
           <StepPanel game={game} seat={seat!} step={step} moving={moving} onAct={act} />
         ) : (
-          <Actions game={game} seat={seat!} onOpen={(id) => setSheet({ t: "project", id })} />
+          <Actions game={game} seat={seat!} recap={recap} onOpen={(id) => setSheet({ t: "project", id })} />
         )}
       </section>
 
-      {game.phase.t === "actions" && !step && (
+      {game.phase.t === "actions" && !step && !botTurn && (
         <footer className="trp-bar">
           <button type="button" className="trp-btn" onClick={() => setSheet({ t: "standards" })}>
             Standard projects
@@ -142,10 +161,12 @@ export default function TrpGame({
             <button type="button" className="trp-sheet-close" aria-label="Close" onClick={() => setSheet(null)}>
               ✕
             </button>
-            {sheet.t === "project" && seat !== null && (
+            {sheet.t === "project" && seat !== null && !botTurn && (
               <ProjectSheet game={game} seat={seat} id={sheet.id} onAct={act} />
             )}
-            {sheet.t === "standards" && seat !== null && <StandardsSheet game={game} seat={seat} onAct={act} />}
+            {sheet.t === "standards" && seat !== null && !botTurn && (
+              <StandardsSheet game={game} seat={seat} onAct={act} />
+            )}
             {sheet.t === "player" && <PlayerSheet game={game} seat={sheet.seat} />}
           </div>
         </div>
@@ -232,6 +253,7 @@ function PlayerChip({
       <CityIcon seat={seat} size={24} />
       <span className="trp-chip-name">
         {p.name}
+        {isBot(game, seat) && <span className="trp-bot-tag">Bot</span>}
         {p.passed && game.phase.t === "actions" && <small> · passed</small>}
       </span>
       <span className="trp-chip-stats">
@@ -294,7 +316,20 @@ function Prompt({ game, seat, children }: { game: GameState; seat: number; child
   );
 }
 
-function Research({ game, seat, onAct }: { game: GameState; seat: number; onAct: (a: Action) => void }) {
+function Research({
+  game,
+  seat,
+  onAct,
+  bot,
+  recap,
+}: {
+  game: GameState;
+  seat: number;
+  onAct: (a: Action) => void;
+  /** The bot is choosing: show the card, but nothing to tap. */
+  bot: boolean;
+  recap: string[];
+}) {
   if (game.phase.t !== "research") return null;
   const step = game.phase.step;
   const card = CARDS[game.table[step].card];
@@ -302,14 +337,18 @@ function Research({ game, seat, onAct }: { game: GameState; seat: number; onAct:
   return (
     <div className="trp-research">
       <Prompt game={game} seat={seat}>
-        Card {step + 1} of 3: tap the project you want. The other end goes to {otherName}.
+        {bot
+          ? `Card ${step + 1} of 3: choosing which end to keep…`
+          : `Card ${step + 1} of 3: tap the project you want. The other end goes to ${otherName}.`}
       </Prompt>
+      {!bot && <Recap lines={recap} />}
       <div className="trp-research-ends">
         {(["a", "b"] as const).map((end) => (
           <button
             key={end}
             type="button"
             className="trp-research-end"
+            disabled={bot}
             onClick={() => onAct({ t: "orient", mine: end })}
           >
             <ProjectCard id={card[end]} />
@@ -343,7 +382,17 @@ function TagSummary({ game, seat }: { game: GameState; seat: number }) {
   );
 }
 
-function Actions({ game, seat, onOpen }: { game: GameState; seat: number; onOpen: (id: ProjectId) => void }) {
+function Actions({
+  game,
+  seat,
+  recap,
+  onOpen,
+}: {
+  game: GameState;
+  seat: number;
+  recap: string[];
+  onOpen: (id: ProjectId) => void;
+}) {
   const last = game.log[game.log.length - 1];
   return (
     <div className="trp-actions">
@@ -391,7 +440,7 @@ function Actions({ game, seat, onOpen }: { game: GameState; seat: number; onOpen
           );
         })}
       </div>
-      {last && <p className="trp-muted trp-small trp-last">{last}</p>}
+      {recap.length ? <Recap lines={recap} /> : last && <p className="trp-muted trp-small trp-last">{last}</p>}
       <div className="trp-theirs">
         <h2 className="trp-home-heading">{game.players[1 - seat].name}&apos;s projects</h2>
         <div className="trp-cardgrid trp-cardgrid-theirs">
@@ -400,6 +449,30 @@ function Actions({ game, seat, onOpen }: { game: GameState; seat: number; onOpen
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** What the bot just did (its latest two lines; phones have little room). */
+function Recap({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <ul className="trp-recap" aria-label="What the bot did">
+      {lines.slice(-2).map((line, i) => (
+        <li key={i}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** The bot's move (between its steps): who's playing and what it has done so far. */
+function BotPanel({ game, seat, recap }: { game: GameState; seat: number; recap: string[] }) {
+  return (
+    <div className="trp-step">
+      <Prompt game={game} seat={seat}>
+        <span className="trp-thinking">Thinking</span>
+      </Prompt>
+      <Recap lines={recap} />
     </div>
   );
 }

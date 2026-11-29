@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   authErrorMessage,
   ensureUser,
@@ -9,7 +9,15 @@ import {
   signOutUser,
   useFirebaseUser,
 } from "@/shared/firebase";
-import { newGame, reduce, RuleError, SEAT_COLORS, type GameState } from "@/games/tiny-red-planet/lib/engine";
+import { botAction } from "@/games/tiny-red-planet/lib/bot";
+import {
+  newGame,
+  reduce,
+  RuleError,
+  SEAT_COLORS,
+  type Action,
+  type GameState,
+} from "@/games/tiny-red-planet/lib/engine";
 import { MAP_IDS, MAPS, type MapId } from "@/games/tiny-red-planet/lib/maps";
 import { CityIcon } from "./Icons";
 import TrpGame from "./TrpGame";
@@ -18,6 +26,10 @@ const SAVE_KEY = "tiny-red-planet:game";
 const TAB_KEY = "tiny-red-planet:home-tab";
 /** Bump when the saved state's shape changes, so old saves are dropped instead of breaking. */
 const SAVE_VERSION = 1;
+/** How long the bot waits before each move, so you can follow it. */
+const BOT_DELAY_MS = { research: 1100, choice: 800, action: 1000 };
+
+export type PlayerSetup = { name: string; bot: boolean };
 
 type Tab = "online" | "local";
 
@@ -62,6 +74,9 @@ export default function TrpHome() {
   const [saved, setSaved] = useState<GameState | null>(null);
   const [setup, setSetup] = useState(false);
   const [tab, setTab] = useState<Tab>("local");
+  /** What the bot did since a human last acted, and the hexes it changed. */
+  const [recap, setRecap] = useState<string[]>([]);
+  const [marks, setMarks] = useState<number[]>([]);
   const user = useFirebaseUser();
 
   useEffect(() => {
@@ -78,25 +93,60 @@ export default function TrpHome() {
     writeKey(TAB_KEY, t);
   };
 
-  const start = (names: [string, string], map: MapId, intense: boolean) => {
+  const start = (players: [PlayerSetup, PlayerSetup], map: MapId, intense: boolean) => {
     // The rulebook: randomly decide who is White (goes first) and who is Black.
-    const seats: [string, string] = Math.random() < 0.5 ? names : [names[1], names[0]];
-    const g = newGame(seats, { map, intense }, Math.floor(Math.random() * 2 ** 32));
+    const [white, black] = Math.random() < 0.5 ? players : [players[1], players[0]];
+    const g = newGame(
+      [white.name, black.name],
+      { map, intense, bots: [white.bot, black.bot] },
+      Math.floor(Math.random() * 2 ** 32),
+    );
     setGame(g);
+    setRecap([]);
+    setMarks([]);
     setSetup(false);
     save(g);
   };
 
-  const act = (g: GameState, a: Parameters<typeof reduce>[1]) => {
+  const act = useCallback((g: GameState, a: Action, byBot = false) => {
+    let next: GameState;
     try {
-      const next = reduce(g, a);
-      setGame(next);
-      save(next);
+      next = reduce(g, a);
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
       window.alert(e.message);
+      return;
     }
-  };
+    if (byBot) {
+      const added = (next.logCount ?? 0) - (g.logCount ?? 0);
+      const lines = added > 0 ? next.log.slice(-added) : [];
+      const changed = next.hexes.flatMap((h, i) =>
+        h.cube !== g.hexes[i].cube || h.city !== g.hexes[i].city ? [i] : [],
+      );
+      setRecap((r) => [...r, ...lines].slice(-6));
+      setMarks((m) => [...new Set([...m, ...changed])]);
+    } else {
+      setRecap([]);
+      setMarks([]);
+    }
+    setGame(next);
+    save(next);
+  }, []);
+
+  // The bot plays its moves one at a time, with a pause before each so you can follow along.
+  useEffect(() => {
+    if (!game) return;
+    const a = botAction(game);
+    if (!a) return;
+    const delay =
+      game.phase.t === "research"
+        ? BOT_DELAY_MS.research
+        : game.pending.length
+          ? BOT_DELAY_MS.choice
+          : BOT_DELAY_MS.action;
+    const t = window.setTimeout(() => act(game, a, true), delay);
+    return () => window.clearTimeout(t);
+  }, [game, act]);
 
   const leaveGame = () => {
     setSaved(loadSaved());
@@ -109,6 +159,8 @@ export default function TrpHome() {
         <TrpGame
           game={game}
           onAct={(a) => act(game, a)}
+          recap={recap}
+          marks={marks}
           onMenu={leaveGame}
           onNewGame={() => {
             save(null);
@@ -235,17 +287,22 @@ function AccountMenu({ user }: { user: ReturnType<typeof useFirebaseUser> }) {
   );
 }
 
-/** The "New local game" page: two players on one device, the map, and the optional intense setup. */
+/** The "New local game" page: two players, either of them a bot, the map, and the optional intense setup. */
 function Setup({
   onStart,
   onBack,
 }: {
-  onStart: (names: [string, string], map: MapId, intense: boolean) => void;
+  onStart: (players: [PlayerSetup, PlayerSetup], map: MapId, intense: boolean) => void;
   onBack: () => void;
 }) {
-  const [names, setNames] = useState<[string, string]>(["Player 1", "Player 2"]);
+  const [players, setPlayers] = useState<[PlayerSetup, PlayerSetup]>([
+    { name: "Player 1", bot: false },
+    { name: "Bot", bot: true },
+  ]);
   const [map, setMap] = useState<MapId>("tharsis");
   const [intense, setIntense] = useState(false);
+  const update = (i: number, patch: Partial<PlayerSetup>) =>
+    setPlayers((ps) => ps.map((p, k) => (k === i ? { ...p, ...patch } : p)) as [PlayerSetup, PlayerSetup]);
 
   return (
     <div className="trp-home">
@@ -257,20 +314,54 @@ function Setup({
         className="trp-home-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onStart([names[0].trim() || "Player 1", names[1].trim() || "Player 2"], map, intense);
+          onStart(
+            players.map((p, i) => ({ ...p, name: p.name.trim() || (p.bot ? "Bot" : `Player ${i + 1}`) })) as [
+              PlayerSetup,
+              PlayerSetup,
+            ],
+            map,
+            intense,
+          );
         }}
       >
         <ul className="trp-setup-rows">
-          {names.map((n, i) => (
+          {players.map((p, i) => (
             <li key={i}>
               <CityIcon seat={i} size={32} />
               <input
                 className="trp-input"
-                value={n}
+                value={p.name}
                 maxLength={14}
                 aria-label={`Player ${i + 1} name`}
-                onChange={(e) => setNames((ns) => (i === 0 ? [e.target.value, ns[1]] : [ns[0], e.target.value]))}
+                onChange={(e) => update(i, { name: e.target.value })}
               />
+              <div className="trp-seg" role="group" aria-label={`Player ${i + 1} type`}>
+                {(
+                  [
+                    [false, "Human"],
+                    [true, "Bot"],
+                  ] as const
+                ).map(([bot, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={p.bot === bot ? "on" : ""}
+                    aria-pressed={p.bot === bot}
+                    onClick={() => {
+                      // Swap a default name along with the type ("Player 2" <-> "Bot").
+                      const name =
+                        bot && p.name === `Player ${i + 1}`
+                          ? "Bot"
+                          : !bot && p.name === "Bot"
+                            ? `Player ${i + 1}`
+                            : p.name;
+                      update(i, { bot, name });
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </li>
           ))}
         </ul>

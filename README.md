@@ -171,8 +171,12 @@ draft rulebook and the printed cards and maps are kept as references in
 `games/tiny-red-planet/reference/` (`rules.pdf`, `assets.pdf`). The cards are redrawn in code from
 `assets.pdf`; the card background photos and the Mars globes in `public/tiny-red-planet/` are taken from it.
 
-**First version:** pass-and-play for two on one device, Tharsis and Elysium maps (the third map is still to
-come). Not yet: solitaire, bots, online, and the Corporations / Awards / Milestones expansion.
+**First version:** two players on one device, either of them a bot (`games/tiny-red-planet/lib/bot.ts`:
+it tries every move it can make, plays each out and keeps the one that leaves it furthest ahead; the
+screen pauses before each bot move, lists what it did and rings the hexes it changed). Tharsis and Elysium
+maps (the third map is still to come). The ☰ menu opens the rules: the owner's rulebook rebuilt as a page
+(`components/Rules.tsx`; update it by hand when the rulebook changes). Not yet: solitaire, online, and the
+Corporations / Awards / Milestones expansion.
 
 **Settled with the owner:** the app says "cube", not "tile". Ice Cap Melting may put its Water Cube on any
 empty hex in the southern row (land hexes too), and that cube counts as a normal Water Cube for income,

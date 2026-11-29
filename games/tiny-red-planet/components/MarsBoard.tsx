@@ -26,10 +26,13 @@ const GLOW = hexPoints(R - 7);
 export function MarsBoard({
   game,
   targets = [],
+  marks = [],
   selected,
   onHex,
 }: {
   game: GameState;
+  /** Hexes the bot just changed (ringed in orange). */
+  marks?: number[];
   /** Hexes the player may tap now (highlighted). */
   targets?: number[];
   /** A hex picked first (a city about to move). */
@@ -100,6 +103,7 @@ export function MarsBoard({
             )}
             {targets.length > 0 && !target && selected !== i && <polygon points={OUTER} className="trp-hex-dim" />}
             {target && <polygon points={GLOW} className="trp-hex-glow" />}
+            {marks.includes(i) && <polygon points={GLOW} className="trp-hex-mark" />}
           </g>
         );
       })}

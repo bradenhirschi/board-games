@@ -83,6 +83,8 @@ export type Settings = {
   map: MapId;
   /** The rulebook's optional "more intense" setup: the 4th Greenery brings a Heat Cube, the 8th Heat Cube a Water Cube. */
   intense: boolean;
+  /** Which seats the computer plays (missing in games saved before bots existed: nobody). */
+  bots?: [boolean, boolean];
 };
 
 export type GameState = {
@@ -116,6 +118,8 @@ export type GameState = {
   /** Choices left in the action being taken. */
   pending: Step[];
   log: string[];
+  /** Lines ever added to the log (the log keeps only the latest), so the UI can tell what's new. */
+  logCount?: number;
   rng: number;
 };
 
@@ -276,7 +280,7 @@ function adjacentCity(s: GameState, hex: number): boolean {
   return NEIGHBORS[hex].some((n) => s.hexes[n].city !== null);
 }
 
-function adjacentCubes(s: GameState, hex: number, cube: Cube): number {
+export function adjacentCubes(s: GameState, hex: number, cube: Cube): number {
   return NEIGHBORS[hex].filter((n) => s.hexes[n].cube === cube).length;
 }
 
@@ -540,6 +544,7 @@ export function winner(s: GameState): number | null {
 
 function say(s: GameState, line: string) {
   s.log.push(line);
+  s.logCount = (s.logCount ?? 0) + 1;
   if (s.log.length > 60) s.log.splice(0, s.log.length - 60);
 }
 
@@ -738,6 +743,7 @@ export function reduce(state: GameState, action: Action): GameState {
     if (action.t !== "orient") throw new RuleError("Turn the card first");
     const slot = s.table[phase.step];
     slot.a = action.mine === "a" ? seat : other(seat);
+    say(s, `${nameOf(s, seat)} took ${PROJECTS[CARDS[slot.card][action.mine]].name}.`);
     if (phase.step < 2) {
       s.phase = { t: "research", step: phase.step + 1 };
       deal(s);
