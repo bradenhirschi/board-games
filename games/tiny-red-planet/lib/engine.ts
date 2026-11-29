@@ -449,16 +449,16 @@ export function checkProject(s: GameState, seat: number, id: ProjectId): Check {
   if (s.players[seat].used.includes(id)) return { ok: false, why: "Used this Generation" };
   const spend = tokensToSpend(s, seat, p.needs);
   if (!spend) return { ok: false, why: "Missing tags" };
-  if (heatLevel(s) < heatNeeded(s, seat, id)) return { ok: false, why: `Needs ${heatNeeded(s, seat, id)} Heat` };
-  if (cubesOnMars(s, "water") < (p.water ?? 0)) return { ok: false, why: `Needs ${p.water} Water on Mars` };
+  if (heatLevel(s) < heatNeeded(s, seat, id)) return { ok: false, why: `Needs Heat ${heatNeeded(s, seat, id)}` };
+  if (cubesOnMars(s, "water") < (p.water ?? 0)) return { ok: false, why: `Needs Water ${p.water}` };
   const cost = projectCost(s, seat, id);
-  if (s.players[seat].credits < cost) return { ok: false, why: `Costs ${cost} Credits` };
+  if (s.players[seat].credits < cost) return { ok: false, why: `Costs ${cost}` };
   const place = PLACES[id];
   if (place) {
-    if (!available(s, place.cube)) return { ok: false, why: `No ${cubeName(place.cube)} Cubes left` };
-    if (!legalHexes(s, place.where).length) return { ok: false, why: "Nowhere to place it" };
+    if (!available(s, place.cube)) return { ok: false, why: `No ${cubeName(place.cube)} left` };
+    if (!legalHexes(s, place.where).length) return { ok: false, why: "Nowhere to place" };
   }
-  if (GAINS_HEAT.includes(id) && !available(s, "heat")) return { ok: false, why: "No Heat Cubes left" };
+  if (GAINS_HEAT.includes(id) && !available(s, "heat")) return { ok: false, why: "No Heat left" };
   if (id === "researchOutpost" && !canDoCity(s, seat)) return { ok: false, why: "Nowhere for a city" };
   return { ok: true, cost, spend };
 }
@@ -471,14 +471,14 @@ export function checkStandard(s: GameState, seat: number, id: StandardId): Check
   const sp = STANDARDS.find((x) => x.id === id)!;
   const spend = tokensToSpend(s, seat, sp.needs);
   if (!spend) return { ok: false, why: "Missing tags" };
-  if (s.players[seat].credits < sp.cost) return { ok: false, why: `Costs ${sp.cost} Credits` };
-  if (id === "credit" && !s.supply.credits) return { ok: false, why: "No Credits in the supply" };
+  if (s.players[seat].credits < sp.cost) return { ok: false, why: `Costs ${sp.cost}` };
+  if (id === "credit" && !s.supply.credits) return { ok: false, why: "Supply empty" };
   if (id === "city" && !canDoCity(s, seat)) return { ok: false, why: "Nowhere for a city" };
   if (id === "water" || id === "greenery") {
-    if (!available(s, id)) return { ok: false, why: `No ${cubeName(id)} Cubes left` };
-    if (!legalHexes(s, id === "water" ? "water" : "land").length) return { ok: false, why: "Nowhere to place it" };
+    if (!available(s, id)) return { ok: false, why: `No ${cubeName(id)} left` };
+    if (!legalHexes(s, id === "water" ? "water" : "land").length) return { ok: false, why: "Nowhere to place" };
   }
-  if (id === "heat" && !available(s, "heat")) return { ok: false, why: "No Heat Cubes left" };
+  if (id === "heat" && !available(s, "heat")) return { ok: false, why: "No Heat left" };
   return { ok: true, cost: sp.cost, spend };
 }
 

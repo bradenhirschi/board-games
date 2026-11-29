@@ -1,0 +1,17 @@
+{
+  "name": "Tiny Red Planet",
+  "short_name": "Tiny Red Planet",
+  "description": "A two-player game of terraforming Mars.",
+  "id": "/tiny-red-planet",
+  "start_url": "/tiny-red-planet",
+  "scope": "/tiny-red-planet",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0b10",
+  "theme_color": "#0c0b10",
+  "icons": [
+    { "src": "/icons/tiny-red-planet/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/tiny-red-planet/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/tiny-red-planet/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

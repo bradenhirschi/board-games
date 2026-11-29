@@ -1,0 +1,1103 @@
+/* Tiny Red Planet's styles. Loaded only by app/(tiny-red-planet)/tiny-red-planet/layout.tsx; nothing here is
+   shared with other games. The look follows the owner's rulebook and cards: a starfield, Mars orange, condensed
+   capitals, and card faces over the printed background photos. */
+
+:root {
+  --trp-space: #0c0b10;
+  --trp-panel: #1b1920;
+  --trp-panel-light: #26232d;
+  --trp-line: #3a3542;
+  --trp-orange: #f68b1f;
+  --trp-text: #f2ece4;
+  --trp-muted: #a69e95;
+  --trp-ink: #1d1b1f;
+  --trp-cond: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --trp-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--trp-space);
+  color: var(--trp-text);
+  font-family: var(--trp-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.trp-screen {
+  height: 100%;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: var(--trp-space) url(/tiny-red-planet/bg-stars.webp) center / cover;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.trp-screen-home {
+  overflow-y: auto;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
+.trp-muted {
+  color: var(--trp-muted);
+}
+
+.trp-small {
+  font-size: 13px;
+}
+
+.trp-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.trp-icon-num {
+  font: 800 11px var(--trp-cond);
+}
+
+/* ---------- Buttons and fields ---------- */
+
+.trp-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--trp-line);
+  border-radius: 10px;
+  background: var(--trp-panel-light);
+  color: var(--trp-text);
+  font: 700 15px var(--trp-cond);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.trp-btn:disabled {
+  border-color: var(--trp-line);
+  background: var(--trp-panel-light);
+  color: var(--trp-muted);
+  cursor: default;
+}
+
+.trp-btn-main {
+  border-color: #b85d06;
+  background: linear-gradient(#f99a35, #e5760c);
+  color: #1a0d02;
+}
+
+.trp-btn-big {
+  width: 100%;
+  min-height: 50px;
+  font-size: 18px;
+}
+
+.trp-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--trp-orange);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trp-input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--trp-line);
+  border-radius: 10px;
+  background: #0f0e13;
+  color: var(--trp-text);
+  font: 16px var(--trp-sans);
+}
+
+.trp-error {
+  color: #ff8a7a;
+}
+
+/* ---------- Home and setup ---------- */
+
+.trp-home {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 18px 18px 22px;
+  border: 1px solid var(--trp-line);
+  border-radius: 18px;
+  background: rgb(20 18 24 / 0.92);
+}
+
+.trp-home-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trp-home-header p {
+  margin: 6px 0 0;
+}
+
+.trp-title {
+  margin: 0;
+  color: var(--trp-orange);
+  font: 800 40px/0.95 var(--trp-cond);
+  font-stretch: condensed;
+  text-transform: uppercase;
+}
+
+.trp-home-title {
+  margin: 0;
+  color: var(--trp-orange);
+  font: 800 30px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-home-heading,
+.trp-home-label {
+  margin: 0;
+  color: var(--trp-muted);
+  font: 700 13px var(--trp-cond);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.trp-home-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 12px;
+  background: #0f0e13;
+}
+
+.trp-home-tabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--trp-muted);
+  font: 700 15px var(--trp-cond);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.trp-home-tabs button.on {
+  background: var(--trp-panel-light);
+  color: var(--trp-text);
+}
+
+.trp-soon {
+  margin: 0;
+  text-align: center;
+}
+
+.trp-local-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trp-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--trp-line);
+  border-radius: 12px;
+}
+
+.trp-account {
+  position: relative;
+}
+
+.trp-account summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.trp-account summary::-webkit-details-marker {
+  display: none;
+}
+
+.trp-profile-picture {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--trp-panel-light);
+  fill: var(--trp-muted);
+  stroke: var(--trp-muted);
+}
+
+.trp-account-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 15rem;
+  padding: 14px;
+  border: 1px solid var(--trp-line);
+  border-radius: 14px;
+  background: var(--trp-panel);
+}
+
+.trp-account-panel p {
+  margin: 0;
+}
+
+.trp-back {
+  align-self: flex-start;
+}
+
+.trp-home-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trp-home-form p {
+  margin: 0;
+}
+
+.trp-setup-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trp-setup-rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trp-maps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.trp-map-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px;
+  border: 2px solid var(--trp-line);
+  border-radius: 12px;
+  background: #0f0e13;
+  font: 700 15px var(--trp-cond);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.trp-map-pick.on {
+  border-color: var(--trp-orange);
+}
+
+.trp-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.trp-check input {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--trp-orange);
+}
+
+.trp-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ---------- The game screen (phones first) ---------- */
+
+.trp-game {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.trp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.trp-top-title {
+  margin: 0;
+  color: var(--trp-orange);
+  font: 800 20px var(--trp-cond);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.trp-top-gen {
+  color: var(--trp-text);
+  font: 700 15px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.trp-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--trp-line);
+  border-radius: 10px;
+  background: rgb(27 25 32 / 0.92);
+  text-align: left;
+  cursor: pointer;
+}
+
+.trp-chip-active {
+  border-color: var(--trp-orange);
+  box-shadow: 0 0 0 1px var(--trp-orange);
+}
+
+.trp-chip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 700 15px var(--trp-cond);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trp-chip-name small {
+  color: var(--trp-muted);
+  font-weight: 600;
+}
+
+.trp-chip-stats {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 5px;
+  font: 700 14px var(--trp-cond);
+}
+
+.trp-chip-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.trp-chip-vp {
+  margin-left: auto;
+  color: var(--trp-orange);
+}
+
+.trp-supply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  padding: 0 2px;
+  font: 700 14px var(--trp-cond);
+}
+
+.trp-supply > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.trp-supply .trp-out {
+  opacity: 0.45;
+}
+
+.trp-supply-tokens {
+  gap: 1px !important;
+}
+
+.trp-supply-level {
+  margin-left: auto;
+  color: var(--trp-muted);
+  font-size: 12px;
+}
+
+.trp-board-wrap {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+.trp-board {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.trp-board-compass {
+  fill: #fff;
+  font: 700 22px var(--trp-cond);
+  letter-spacing: 0.3em;
+  opacity: 0.85;
+  paint-order: stroke;
+  stroke: #0008;
+  stroke-width: 4px;
+}
+
+.trp-hex-land {
+  fill: transparent;
+  stroke: #f4f1ea;
+  stroke-opacity: 0.75;
+  stroke-width: 4;
+}
+
+.trp-hex-water {
+  fill: #5f74d6;
+  fill-opacity: 0.55;
+  stroke: #f4f1ea;
+  stroke-opacity: 0.75;
+  stroke-width: 4;
+}
+
+.trp-hex-glow {
+  fill: #fff;
+  fill-opacity: 0.14;
+  stroke: #ffd23a;
+  stroke-width: 9;
+  pointer-events: none;
+  animation: trp-pulse 1.4s ease-in-out infinite;
+}
+
+.trp-hex-target {
+  cursor: pointer;
+}
+
+/* While picking a hex, the others go dark. */
+.trp-hex-dim {
+  fill: #000;
+  fill-opacity: 0.45;
+  pointer-events: none;
+}
+
+.trp-hex-selected .trp-hex-land {
+  fill: #ffd23a;
+  fill-opacity: 0.35;
+}
+
+@keyframes trp-pulse {
+  50% {
+    fill-opacity: 0.3;
+  }
+}
+
+.trp-panel {
+  flex: none;
+}
+
+.trp-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trp-prompt p {
+  margin: 0;
+}
+
+.trp-prompt-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 800 17px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-prompt-who small {
+  color: var(--trp-muted);
+  font-weight: 600;
+}
+
+.trp-prompt-text {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.trp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trp-actions-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trp-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  margin: 0;
+  font: 700 14px var(--trp-cond);
+}
+
+.trp-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.trp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.trp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--trp-line);
+  border-left: 6px solid var(--trp-row-color);
+  border-radius: 10px;
+  background: rgb(27 25 32 / 0.95);
+  text-align: left;
+  cursor: pointer;
+}
+
+.trp-row-heat {
+  --trp-row-color: #f19a7c;
+}
+.trp-row-water {
+  --trp-row-color: #6cc6f0;
+}
+.trp-row-greenery {
+  --trp-row-color: #77c46e;
+}
+.trp-row-grey {
+  --trp-row-color: #b5b5b5;
+}
+
+.trp-row-ready {
+  border-color: var(--trp-orange);
+  border-left-color: var(--trp-row-color);
+}
+
+.trp-row-name {
+  flex: 1;
+  min-width: 0;
+  font: 800 16px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-row-status {
+  flex: none;
+  max-width: 6.5rem;
+  color: var(--trp-muted);
+  font: 600 13px var(--trp-cond);
+  text-align: right;
+}
+
+.trp-row-ready .trp-row-status {
+  color: var(--trp-orange);
+  font-weight: 800;
+}
+
+.trp-reqs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+
+.trp-req-param {
+  display: inline-flex;
+  align-items: center;
+}
+
+.trp-req-param small {
+  font: 800 12px var(--trp-cond);
+}
+
+/* Wide screens only: the project cards, and the other player's. */
+.trp-cardgrid,
+.trp-theirs {
+  display: none;
+}
+
+.trp-cardbtn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.trp-cardbtn .trp-card {
+  flex: 1;
+  min-height: 0;
+}
+
+.trp-cardbtn-ready .trp-card {
+  outline: 3px solid var(--trp-orange);
+}
+
+.trp-cardbtn-status {
+  color: var(--trp-muted);
+  font: 700 14px var(--trp-cond);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.trp-cardbtn-ready .trp-cardbtn-status {
+  color: var(--trp-orange);
+}
+
+.trp-last {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trp-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.trp-bar .trp-btn {
+  min-height: 46px;
+}
+
+.trp-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trp-choices .trp-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Research: the dealt card's two ends side by side. */
+.trp-research {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trp-research p {
+  margin: 0;
+}
+
+.trp-research-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.trp-research-end {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.trp-research-end:active .trp-card,
+.trp-research-end:hover .trp-card {
+  outline: 3px solid var(--trp-orange);
+}
+
+/* ---------- Card faces ---------- */
+
+.trp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 100%;
+  padding: 6px 6px 5px;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  background: var(--trp-card-bg) center / cover;
+  color: var(--trp-ink);
+  overflow: hidden;
+}
+
+.trp-card-heat {
+  --trp-card-bg: #f3a586 url(/tiny-red-planet/bg-desert.webp);
+}
+.trp-card-water {
+  --trp-card-bg: #9ed8f4 url(/tiny-red-planet/bg-water.webp);
+}
+.trp-card-greenery {
+  --trp-card-bg: #9ccf92 url(/tiny-red-planet/bg-forest.webp);
+}
+.trp-card-grey {
+  --trp-card-bg: #d6d6d6 url(/tiny-red-planet/bg-industry.webp);
+}
+
+.trp-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.82);
+}
+
+.trp-card-name {
+  flex: 1 1 100%;
+  margin: 0;
+  font: 800 15px/1.05 var(--trp-cond);
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.trp-card-text {
+  flex: 1;
+  margin: 2px 2px 0;
+  font: 500 12.5px/1.25 var(--trp-cond);
+  text-align: center;
+}
+
+.trp-card-text b {
+  font-weight: 800;
+}
+
+.trp-card-now {
+  margin: 0;
+  font: 800 12px var(--trp-cond);
+  text-align: center;
+}
+
+.trp-card-tags {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.trp-card-tags .trp-icon {
+  padding: 2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.8);
+  box-sizing: content-box;
+}
+
+.trp-card-used {
+  filter: saturate(0.4) brightness(0.85);
+}
+
+.trp-card-stamp {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  padding: 2px 10px;
+  border: 3px solid #c4202a;
+  border-radius: 6px;
+  color: #c4202a;
+  font: 800 20px var(--trp-cond);
+  text-transform: uppercase;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  background: rgb(255 255 255 / 0.75);
+}
+
+.trp-card-big .trp-card-name {
+  flex-basis: 0;
+  font-size: 20px;
+}
+
+.trp-card-big .trp-card-text {
+  font-size: 16px;
+}
+
+/* ---------- Sheets ---------- */
+
+.trp-sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.trp-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 88%;
+  overflow-y: auto;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  border: 1px solid var(--trp-line);
+  border-radius: 18px 18px 0 0;
+  background: var(--trp-panel);
+}
+
+.trp-sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--trp-panel-light);
+  cursor: pointer;
+}
+
+.trp-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trp-sheet-body p {
+  margin: 0;
+}
+
+.trp-sheet-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-right: 40px;
+  color: var(--trp-orange);
+  font: 800 22px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-sheet-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.trp-standards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trp-standards li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--trp-line);
+  border-radius: 12px;
+}
+
+.trp-standards .trp-reqs {
+  grid-column: 1;
+}
+
+.trp-standard-name {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-standards .trp-btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  max-width: 9rem;
+  font-size: 13px;
+}
+
+.trp-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trp-score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 600 15px var(--trp-cond);
+}
+
+.trp-score-table th,
+.trp-score-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--trp-line);
+  text-align: right;
+}
+
+.trp-score-table th:first-child {
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.trp-score-table .trp-total {
+  color: var(--trp-orange);
+  font-weight: 800;
+}
+
+/* Short phones: tighter research cards so the board keeps some room. */
+@media (max-height: 700px) {
+  .trp-research .trp-card-text {
+    font-size: 11.5px;
+  }
+}
+
+/* ---------- Wide screens: the board on the left, everything else on the right ---------- */
+
+@media (min-width: 900px) {
+  .trp-game {
+    display: grid;
+    grid-template:
+      "top top" auto
+      "board players" auto
+      "board supply" auto
+      "board panel" 1fr
+      "board bar" auto
+      / minmax(0, 1fr) 580px;
+    gap: 10px 24px;
+    max-width: 1360px;
+  }
+
+  .trp-top {
+    grid-area: top;
+  }
+  .trp-players {
+    grid-area: players;
+  }
+  .trp-supply {
+    grid-area: supply;
+  }
+  .trp-board-wrap {
+    grid-area: board;
+    align-items: center;
+  }
+  .trp-panel {
+    grid-area: panel;
+    overflow-y: auto;
+  }
+  .trp-bar {
+    grid-area: bar;
+  }
+
+  .trp-top-title {
+    font-size: 26px;
+  }
+
+  .trp-rows {
+    display: none;
+  }
+
+  .trp-cardgrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .trp-theirs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    opacity: 0.85;
+  }
+
+  .trp-cardgrid-theirs .trp-card-text {
+    font-size: 11.5px;
+  }
+
+  .trp-sheet-back {
+    align-items: center;
+  }
+
+  .trp-sheet {
+    border-radius: 18px;
+  }
+
+  .trp-sheet-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .trp-sheet:has(.trp-sheet-cards) {
+    max-width: 52rem;
+  }
+}

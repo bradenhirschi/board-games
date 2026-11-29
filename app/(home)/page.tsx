@@ -13,6 +13,13 @@ const GAMES = [
     icon: "/icons/plunder/icon-192.png",
     className: "pick-plunder",
   },
+  {
+    href: "/tiny-red-planet",
+    name: "Tiny Red Planet",
+    blurb: "Terraform Mars, one project at a time.",
+    icon: "/icons/tiny-red-planet/icon-192.png",
+    className: "pick-trp",
+  },
 ];
 
 export default function GamePicker() {
@@ -36,9 +43,7 @@ export default function GamePicker() {
           </li>
         ))}
       </ul>
-      <p className="picker-tip">
-        Tip: open a game and add it to your Home Screen to get it as its own app.
-      </p>
+      <p className="picker-tip">Tip: open a game and add it to your Home Screen to get it as its own app.</p>
     </main>
   );
 }
