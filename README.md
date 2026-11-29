@@ -164,6 +164,36 @@ Bots are played by any seated device; the room keeps the first save. Saved state
 swords (`games/plunder/art/*.svg`) are from [OpenMoji](https://openmoji.org), licensed
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+## Tiny Red Planet (in progress)
+
+A 1–2 player Mars terraforming card game at `/tiny-red-planet`, from the owner's own rules. The owner's
+draft rulebook and the printed cards and maps are kept as references in
+`games/tiny-red-planet/reference/` (`rules.pdf`, `assets.pdf`). The cards are redrawn in code from
+`assets.pdf`; the card background photos and the Mars globes in `public/tiny-red-planet/` are taken from it.
+
+**First version:** pass-and-play for two on one device, Tharsis and Elysium maps (the third map is still to
+come). Not yet: solitaire, bots, online, and the Corporations / Awards / Milestones expansion.
+
+**Settled with the owner:** the app says "cube", not "tile". Ice Cap Melting may put its Water Cube on any
+empty hex in the southern row (land hexes too), and that cube counts as a normal Water Cube for income,
+scoring and the adjacency credits. Solitaire: the dummy holds 5 credits that stay out of play and gets both
+black cities by the counting rule. Also: only 10 credits exist (the supply starts empty); tags on your cards
+and bonus hexes are never used up, resource tokens are; the end is checked after income (a Greenery
+returned by Asteroid / Ice Asteroid can undo it); "a city" on a card means anyone's city; Windmills counts
+each empty hex next to your cities once; Research Outpost follows Build City's rules; Aquifer Pumping's +2
+comes on top of the usual adjacency credits; a Greenery placed on a water hex (Protected Valley) still
+collects that hex's resource token; the "intense" optional setup is a setting.
+
+**Open questions** (the app's current guess in brackets):
+
+- **Comet:** "if you now have five or more Heat Cubes": your own Heat Cubes, or the combined Heat count the
+  ×5 requirements use? [your own]
+- **Discounts from spent tokens:** do resource tokens spent on a project count toward "per tag beyond one /
+  two" discounts (GHG Factories, Subterranean Reservoir, Insects)? [no, only tags on your cards and bonus
+  hexes]
+- **Lava Flows:** its Heat Cube on the map: worth nothing to anyone, counts toward the combined Heat
+  requirements, and −1 to each city next to it? [yes]
+
 ## Where things live
 
 The repo is set up to hold several board games. Each game has its own design (no shared styles) and lives
