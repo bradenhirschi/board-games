@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CARDS, PROJECTS, STANDARDS, TAGS, TOKEN_KINDS, type ProjectId } from "@/games/tiny-red-planet/lib/cards";
 import {
   actor,
@@ -26,7 +26,9 @@ import {
   type Step,
 } from "@/games/tiny-red-planet/lib/engine";
 import { CityIcon, CreditIcon, CUBE_LABEL, CubeIcon, TagIcon, TokenIcon } from "./Icons";
+import { MAPS } from "@/games/tiny-red-planet/lib/maps";
 import { MarsBoard } from "./MarsBoard";
+import Rules from "./Rules";
 import { ProjectCard, ProjectRow } from "./ProjectCard";
 
 type Sheet = { t: "project"; id: ProjectId } | { t: "standards" } | { t: "player"; seat: number } | null;
@@ -44,6 +46,7 @@ export default function TrpGame({
   onNewGame: () => void;
 }) {
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [rules, setRules] = useState(false);
   /** A city picked to move (city step), waiting for its new hex. */
   const [moving, setMoving] = useState<number | null>(null);
   const seat = actor(game);
@@ -80,9 +83,7 @@ export default function TrpGame({
   return (
     <div className="trp-game">
       <header className="trp-top">
-        <button type="button" className="trp-link" onClick={onMenu}>
-          ‹ Menu
-        </button>
+        <GameMenu game={game} onRules={() => setRules(true)} onLeave={onMenu} />
         <h1 className="trp-top-title">Tiny Red Planet</h1>
         <span className="trp-top-gen">Gen {game.generation}</span>
       </header>
@@ -133,6 +134,8 @@ export default function TrpGame({
         </footer>
       )}
 
+      {rules && <Rules onClose={() => setRules(false)} />}
+
       {sheet && (
         <div className="trp-sheet-back" onClick={() => setSheet(null)}>
           <div className="trp-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -146,6 +149,66 @@ export default function TrpGame({
             {sheet.t === "player" && <PlayerSheet game={game} seat={sheet.seat} />}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The ☰ button in the top bar, like the other games': the map and Generation, the rules, and leaving. */
+function GameMenu({ game, onRules, onLeave }: { game: GameState; onRules: () => void; onLeave: () => void }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="trp-menu">
+      <button
+        type="button"
+        className="trp-menu-button"
+        onClick={() => setOpen(!open)}
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden>
+          <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      </button>
+      {open && (
+        <>
+          <div className="trp-menu-backdrop" onClick={() => setOpen(false)} />
+          <div className="trp-menu-panel" role="menu">
+            <div className="trp-menu-info">
+              <span>
+                Map <b>{MAPS[game.settings.map].name}</b>
+                {game.settings.intense && " · intense"}
+              </span>
+              <span>
+                Generation <b>{game.generation}</b>
+              </span>
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              className="trp-menu-item"
+              onClick={() => {
+                setOpen(false);
+                onRules();
+              }}
+            >
+              Rules
+            </button>
+            <button type="button" role="menuitem" className="trp-menu-item trp-menu-quit" onClick={onLeave}>
+              Leave game
+              <small>It stays saved on this device.</small>
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

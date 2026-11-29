@@ -1101,3 +1101,251 @@ button {
     max-width: 52rem;
   }
 }
+
+/* ---------- The ☰ menu (like the other games'): the rules and leaving the game ---------- */
+
+.trp-menu {
+  position: relative;
+}
+
+.trp-menu-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  border: 1px solid var(--trp-line);
+  border-radius: 9px;
+  background: rgb(27 25 32 / 0.92);
+  color: var(--trp-text);
+  cursor: pointer;
+}
+
+.trp-menu-button[aria-expanded="true"] {
+  border-color: var(--trp-orange);
+}
+
+.trp-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.trp-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  width: 15rem;
+  overflow: hidden;
+  border: 1px solid var(--trp-line);
+  border-radius: 12px;
+  background: var(--trp-panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+.trp-menu-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--trp-line);
+  color: var(--trp-muted);
+  font-size: 14px;
+}
+
+.trp-menu-info b {
+  color: var(--trp-text);
+}
+
+.trp-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  font: 700 17px var(--trp-cond);
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.trp-menu-item + .trp-menu-item {
+  border-top: 1px solid var(--trp-line);
+}
+
+.trp-menu-item:hover {
+  background: var(--trp-panel-light);
+}
+
+.trp-menu-item small {
+  color: var(--trp-muted);
+  font: 400 12px var(--trp-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.trp-menu-quit {
+  color: #ff9a7a;
+}
+
+/* ---------- The rules page (over the game) ---------- */
+
+.trp-rules {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--trp-space) url(/tiny-red-planet/bg-stars.webp) center / cover fixed;
+}
+
+.trp-rules-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px
+    max(14px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--trp-line);
+  background: var(--trp-space);
+}
+
+.trp-rules-body {
+  min-height: calc(100% - 52px);
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 18px max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+  background: rgb(20 18 24 / 0.94);
+  font-size: 16px;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.trp-rules-body p,
+.trp-rules-body ol,
+.trp-rules-body ul {
+  margin: 0 0 12px;
+}
+
+.trp-rules-body ol,
+.trp-rules-body ul {
+  padding-left: 1.4em;
+}
+
+.trp-rules-body li + li {
+  margin-top: 6px;
+}
+
+.trp-rules-title {
+  margin: 0 0 12px;
+  color: var(--trp-orange);
+  font: 800 44px/0.95 var(--trp-cond);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.trp-rules-body h2 {
+  margin: 26px 0 10px;
+  color: var(--trp-orange);
+  font: 800 26px var(--trp-cond);
+  text-transform: uppercase;
+  scroll-margin-top: 64px;
+}
+
+.trp-rules-body h3 {
+  margin: 18px 0 6px;
+  font: 800 19px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-rules-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+
+.trp-rules-toc a {
+  padding: 4px 10px;
+  border: 1px solid var(--trp-line);
+  border-radius: 999px;
+  color: var(--trp-text);
+  font: 600 14px var(--trp-cond);
+  text-decoration: none;
+}
+
+.trp-rules-icon-para {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.trp-rules-figure {
+  display: block;
+  width: 240px;
+  max-width: 70%;
+  height: auto;
+  margin: 4px auto 14px;
+}
+
+.trp-rules-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.trp-rules-legend li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0 !important;
+  font: 600 14px var(--trp-cond);
+}
+
+.trp-rules-standards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.trp-rules-standards li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 !important;
+}
+
+.trp-rules-standards .trp-reqs {
+  min-width: 7.5rem;
+}
+
+.trp-rules-note {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--trp-panel-light);
+  color: var(--trp-orange);
+  font: 700 13px var(--trp-cond);
+  text-transform: uppercase;
+}
+
+.trp-rules-end {
+  margin-top: 20px !important;
+  text-align: center;
+}
