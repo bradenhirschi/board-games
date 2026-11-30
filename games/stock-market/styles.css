@@ -889,6 +889,62 @@ button.link:disabled {
   font-weight: 700;
   margin-top: 6px;
 }
+/* "Custom…" winning amount: a "$" box beside the picker, red while out of range. */
+.setup-target-custom {
+  position: relative;
+}
+.setup-custom-reset {
+  flex: none;
+  align-self: stretch;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+/* In the gap under the row, so it never makes the page taller. */
+.setup-custom-hint {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 2px);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  color: #b23a2a;
+}
+.setup-custom {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 0 10px;
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 15px;
+}
+.setup-custom:focus-within {
+  outline: 2px solid var(--accent);
+  border-color: transparent;
+}
+.setup-custom input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 10px 9px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.setup-custom-bad {
+  border-color: #b23a2a;
+  color: #b23a2a;
+}
 .setup form .btn-big {
   margin-top: 8px;
 }

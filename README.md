@@ -29,7 +29,7 @@ with simultaneous turns).
 - **Shareholders' meetings.** Owners can detour in at their stock's entrance. Landing on a space pays that
   many new shares per share owned. You walk through and leave by the far entrance. The slider doesn't move in
   a meeting.
-- **Winning.** Be worth the target ($100,000 by default, adjustable) at your turn to roll.
+- **Winning.** Be worth the target ($100,000 by default; pick $25,000–$250,000 or type any amount from $2,000 to $10,000,000) at your turn to roll.
 
 Games save automatically in the browser, so a refresh doesn't lose them.
 
