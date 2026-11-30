@@ -6,7 +6,7 @@ import { BOT_LEVELS, BOT_LEVEL_NAMES, DEFAULT_TARGET, fmt, type BotLevel, type G
 const TARGETS = [25_000, 50_000, DEFAULT_TARGET, 250_000];
 /** Custom winning amounts: above the $1000 everyone may start with, and short of forever. */
 export const MIN_TARGET = 2_000;
-export const MAX_TARGET = 10_000_000;
+export const MAX_TARGET = 1_000_000_000;
 const CUSTOM = "custom";
 
 /** Digits only ("$75,000" → 75000); NaN when there are none. */
@@ -181,7 +181,7 @@ function CustomTarget({
           id="stock-target"
           inputMode="numeric"
           enterKeyHint="done"
-          maxLength={11}
+          maxLength={13}
           aria-describedby={valid ? undefined : "stock-target-hint"}
           aria-invalid={!valid}
           autoFocus={autoFocus}
