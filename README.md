@@ -65,14 +65,16 @@ plan with no game server:
 **Simultaneous turns** (a lobby setting, online only): everyone plays each round at once, privately
 (`games/stock-market/lib/simultaneous.ts`, `components/SimulGame.tsx`).
 
-1. **Sell, then roll** (60 s): sell at the board price, change occupation or go to market, then press
-   Roll. The dice keep tumbling while you wait for the others. Out of time: you roll without selling,
-   and your turn enters any shareholders' meeting it passes.
-2. **Reveal:** each player sees only their own throw; their token walks and their own copy of the
-   market moves by their landing alone. Workers are paid for every throw of the round.
-3. **Buy & sell, then end turn** (60 s, starting at the reveal): buy at your updated price, sell at
-   the lowest price, as usual. Out of time: the turn ends without trading (a fee you can't pay sells
-   your biggest holding at the lowest price, or you go broke if that isn't enough).
+1. **Sell, then roll** (60 s from the start of the round): sell at the board price, change occupation
+   or go to market, then press Roll. Out of time: you roll without selling, and your turn enters any
+   shareholders' meeting it passes.
+2. **The throw lands at once,** as in a normal turn, without waiting for the others: only you see it;
+   your token walks and your own copy of the market moves by your landing alone. Every worker whose
+   numbers it hits is paid then, so workers are paid for every throw of the round.
+3. **Buy & sell, then end turn:** buy at your updated price, sell at the lowest price, as usual, as
+   soon as you've rolled. No time limit until everyone has rolled; then whoever is still trading has
+   60 s. Out of time: the turn ends without trading (a fee you can't pay sells your biggest holding
+   at the lowest price, or you go broke if that isn't enough).
 4. **Results:** each player's turn is shown in a box, one at a time, in a fixed order that rotates
    by one seat each round, and their market move is applied to the real market in that order
    (bounces included). Then the next round starts for everyone. A winner is checked at the start of

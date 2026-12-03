@@ -9,6 +9,7 @@ import {
   simulTimeout,
   stageKey,
   stageMs,
+  stillPlaying,
   view,
   waitingOn,
   type SimulDecision,
@@ -132,11 +133,12 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
     void save((s) => simulTimeout(s, key, d6));
   }, [seated, sim, over, outstanding, pending, lateBy, key, save]);
 
-  // ---- This player's own move: dice tumble while waiting, then the token walks ----------------
+  // ---- This player's own move: dice tumble until the throw is saved, then the token walks -------
 
   const round = sim?.round ?? 0;
   const [rollClicked, setRollClicked] = useState<number | null>(null);
-  const tumbling = !!sim && sim.stage === "sell" && !over && !!mine && (mine.rolled || rollClicked === round);
+  const rolled = !!mine?.rolled;
+  const tumbling = !!sim && !over && !!mine && !rolled && rollClicked === round;
   const [faces, setFaces] = useState<[number, number]>([1, 1]);
   useEffect(() => {
     if (!tumbling) return;
@@ -145,7 +147,7 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
   }, [tumbling]);
 
   // Steps of the token's walk shown so far (a reload shows the walk as already done).
-  const pathLength = mine && sim?.stage === "act" ? mine.path.length : 0;
+  const pathLength = mine && rolled ? mine.path.length : 0;
   const [walk, setWalk] = useState(() => ({ round, shown: pathLength }));
   if (walk.round !== round) setWalk({ round, shown: 0 });
   const walking = walk.round === round && walk.shown < pathLength;
@@ -161,14 +163,14 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
   // meanwhile, so nobody has to wait for the results.
   const [closed, setClosed] = useState<string | null>(null);
   const summary = sim?.summary ?? null;
-  const summaryOn = !!summary && closed !== key && sim!.stage === "sell" && !over && !tumbling;
+  const summaryOn = !!summary && closed !== key && !rolled && !over && !tumbling;
   // The market slider steps through each player's move (a reopened list shows it all at once).
   const shownBoxes = summary
     ? Math.min(summary.length, Math.max(1, Math.floor((now - stageStart) / SUMMARY_STEP_MS) + 1))
     : 0;
 
   const roll = useCallback(() => {
-    if (!sim || sim.stage !== "sell" || !mine || mine.rolled || rollClicked === round || pending) return;
+    if (!sim || !mine || mine.rolled || rollClicked === round || pending) return;
     setRollClicked(round);
     playDice();
     send({ type: "rollDice" });
@@ -220,7 +222,8 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
   }
 
   const others = (seats: number[]) => seats.filter((i) => i !== mySeat).map((i) => state.players[i].name);
-  const waiting = sim && mine && !over ? (sim.stage === "sell" ? tumbling : mine.done) : false;
+  // Ended their turn: waiting for the rest of the round.
+  const waiting = !!sim && !!mine && !over && mine.done;
   const viewer: Player = seated
     ? display.players[mySeat]
     : (display.players.find((p) => !p.isBot) ?? display.players[0]);
@@ -232,7 +235,7 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
         state={display}
         viewer={viewer}
         isTurn={seated && !over}
-        canAct={seated && !pending && !summaryOn && !walking && !waiting}
+        canAct={seated && !pending && !summaryOn && !walking && !waiting && !tumbling}
         rolling={tumbling ? faces : null}
         dispatch={dispatch}
         roll={roll}
@@ -256,10 +259,14 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
           choosing || !sim
             ? undefined
             : {
-                heading: summaryOn ? `Round ${sim.round - 1} results` : stageHeading(sim.stage, mine?.player ?? null),
-                secondsLeft: !seated ? null : secondsLeft,
-                waitingFor: !seated ? [] : waiting ? others(waitingOn(state)) : null,
-                waitingButton: sim.stage === "sell" ? "Roll dice" : "End turn",
+                heading: summaryOn
+                  ? `Round ${sim.round - 1} results`
+                  : stageHeading(rolled ? "act" : "sell", mine?.player ?? null),
+                // Having rolled early, a player's time to trade only starts counting down once
+                // everyone has rolled (the act stage).
+                secondsLeft: !seated || (rolled && sim.stage === "sell") ? null : secondsLeft,
+                waitingFor: !seated ? [] : waiting ? others(stillPlaying(state)) : null,
+                waitingButton: "End turn",
                 summary:
                   summaryOn && summary ? (
                     <RoundResults
@@ -270,7 +277,7 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
                     />
                   ) : undefined,
                 headingEnd:
-                  !summaryOn && summary && sim.stage === "sell" && !over && !waiting ? (
+                  !summaryOn && summary && !rolled && !over && !waiting ? (
                     <button className="link small results-reopen" onClick={() => setClosed(null)}>
                       Last round
                     </button>
@@ -286,7 +293,7 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
 /** The turn card's heading for this stage, by what the player can do in it. */
 function stageHeading(stage: "sell" | "act", p: Player | null): string {
   if (p?.status === "work") {
-    // Workers only roll; after the reveal they wait for the others.
+    // Workers only roll; then they wait for the others.
     if (stage === "act") return "At work";
     return mustGoToMarket(p) ? "Time to play the market" : "Roll for salary";
   }
