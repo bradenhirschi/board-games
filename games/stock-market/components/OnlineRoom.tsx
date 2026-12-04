@@ -217,7 +217,9 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
         {ranked && (
           <>
             <h2 className="rk-invite-title">Ranked 1 v 1</h2>
-            <p className="muted rk-rules">First to ${fmt(RANKED_TARGET)} · everyone starts with $1,000</p>
+            <p className="muted rk-rules">
+              First to ${fmt(RANKED_TARGET)} · everyone starts with $1,000{room.simultaneous ? " · simultaneous turns" : ""}
+            </p>
           </>
         )}
         <div className="room-code">

@@ -269,7 +269,7 @@ export async function openRankedRoom(uid: string, name: string): Promise<string>
         target: RANKED_TARGET,
         startWithCash: true,
         balancedCareers: false,
-        simultaneous: false,
+        simultaneous: true,
         botLevel: "normal",
         seats: [{ uid, name, isBot: false }],
         memberUids: [uid],

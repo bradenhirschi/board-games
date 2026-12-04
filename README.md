@@ -71,7 +71,8 @@ everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000
   and autosaves in its own slot. It counts as a loss as soon as it starts and turns into a win if you win
   it, so leaving a game you're losing doesn't save your rating. Who moves first is a coin toss.
 - **Against a friend:** **Invite a friend** opens a ranked room under a random six-letter code; share the
-  link or the code (**Enter a code** joins one). Two seats, no bots, no settings. The host's Start saves both
+  link or the code (**Enter a code** joins one). Two seats, no bots, no settings, and simultaneous turns (as
+  of Dec 2026; earlier ranked rooms took turns). The host's Start saves both
   ratings in the room (`rankedRatings`), and once the game is won each player's device settles its own
   rating from them (once per game). Leaving before the end counts for neither player. Someone who left
   an unfinished ranked room (lobby or game) gets back to it from their rating card on the Ranked tab
