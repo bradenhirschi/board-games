@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "./bot";
 import { CAREERS } from "./board";
-import { newGame, reducer, type GameState } from "./engine";
+import { BOT_LEVELS, newGame, reducer, type GameState } from "./engine";
 import {
   beginRounds,
   roundOrder,
@@ -270,7 +270,7 @@ describe("whole games", () => {
         { name: "C", isBot: false },
         { name: "D", isBot: true },
       ];
-      let s = beginRounds(newGame(setup, 25_000, g % 2 ? "easy" : "normal", true, false, true), d6)!;
+      let s = beginRounds(newGame(setup, 25_000, BOT_LEVELS[g % BOT_LEVELS.length], true, false, true), d6)!;
       for (let step = 0; step < 20_000 && s.phase.t !== "gameOver"; step++) {
         const seat = waitingOn(s).find((i) => !s.players[i].isBot);
         if (seat === undefined) throw new Error("stuck waiting on bots");

@@ -10,6 +10,7 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import {
+  BOT_LEVELS,
   DEFAULT_TARGET,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -115,7 +116,7 @@ function parseRoom(data: DocumentData): Room {
     startWithCash: data.startWithCash === true,
     balancedCareers: data.balancedCareers === true,
     simultaneous: data.simultaneous === true,
-    botLevel: data.botLevel === "easy" ? "easy" : "normal",
+    botLevel: BOT_LEVELS.includes(data.botLevel) ? data.botLevel : "normal",
     seats: data.seats,
     memberUids: data.memberUids,
     version: data.version,

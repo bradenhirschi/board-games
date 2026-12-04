@@ -215,7 +215,7 @@ in its own folder; the only shared code is the account (Firebase sign-in), so on
 | `games/stock-market/lib/stocks.ts` | The eight companies (names, colors) and their quotation board price ladders |
 | `games/stock-market/lib/board.ts` | Every square on the track: company, dividend, market move and arrow direction. Also movement rules |
 | `games/stock-market/lib/engine.ts` | All game rules: state, turn phases and actions |
-| `games/stock-market/lib/bot.ts` | Computer player strategy |
+| `games/stock-market/lib/bot.ts`, `games/stock-market/lib/hardBot.ts` | Computer players: Easy and Normal, and Hard (works out each roll's odds before it rolls) |
 | `games/stock-market/lib/online.ts`, `games/stock-market/lib/rooms.ts` | Online play: resolving moves, rooms in Firestore |
 | `games/stock-market/components/` | Board, price tracker, dice, the game screen, and the online lobby/game (`OnlineRoom.tsx`) |
 | `app/(plunder)/plunder/`, `games/plunder/` | Plunder, a pirate game in progress, served at `/plunder` (`/plunder/tiles` shows each tile) |
