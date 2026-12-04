@@ -99,6 +99,12 @@ rules, how online play works, and the file map; read it first.
   `lib/hardBot.ts`: it values shares above cash (meetings multiply them), then before each roll scores
   where each dice total would land it and sells only what that says (mostly just enough to pay a
   reachable broker fee); it beats `normal` about 7 games in 10 heads-up.
+- Ranked mode (in progress): `lib/ranked.ts` (the ten ranked bots strongest first, grouped Boardroom
+  (the Chairman alone), Hard, Medium, Easy; placeholder ratings; Elo K = 32), `components/BotFace.tsx`
+  (their SVG portraits), `components/Ranked.tsx` at `/stock-market/ranked`: a PREVIEW the owner approved
+  the look of, with sample data and unwired buttons, not linked from the home screen. Planned: ranked
+  games are 1 v 1, first to $1,000,000, everyone starting with $1,000; pick a bot or invite a friend
+  by room code/link; the bots' personalities still need building and their ratings measuring.
 - `lib/online.ts`, `lib/rooms.ts`, `components/OnlineRoom.tsx`: online rooms in Firestore
   (`stockMarketRooms/{code}`), moves saved in transactions and replayed with animation on every
   phone. No server code (Firebase free tier, no Cloud Functions).
