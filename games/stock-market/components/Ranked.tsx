@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import BotFace from "./BotFace";
 import LocalGame from "./Game";
 import { newGame, playerColor, type GameState } from "../lib/engine";
@@ -48,18 +48,26 @@ function clearRankedGame() {
 const botById = (id: RankedBotId) => RANKED_BOTS.find((b) => b.id === id)!;
 const tierLabel = (bot: RankedBot) => RANKED_TIERS.find((t) => t.id === bot.tier)!.label;
 
-/** A player's rating as it changes (null while it loads). */
-export function useRating(uid: string | undefined): Rating | null {
-  const [rating, setRating] = useState<{ uid: string; rating: Rating } | null>(null);
+/** A player's rating as it changes (null while it loads), and whether it couldn't be loaded. */
+function useRatingStatus(uid: string | undefined): { rating: Rating | null; failed: boolean } {
+  const [state, setState] = useState<{ uid: string; rating: Rating | null; failed: boolean } | null>(null);
   useEffect(() => {
     if (!uid) return;
     return watchRating(
       uid,
-      (r) => setRating({ uid, rating: r }),
-      (e) => console.warn(`[stock-market] couldn't load rating: ${e.message}`),
+      (r) => setState({ uid, rating: r, failed: false }),
+      (e) => {
+        console.warn(`[stock-market] couldn't load rating: ${e.message}`);
+        setState({ uid, rating: null, failed: true });
+      },
     );
   }, [uid]);
-  return rating && rating.uid === uid ? rating.rating : null;
+  return state && state.uid === uid ? state : { rating: null, failed: false };
+}
+
+/** A player's rating as it changes (null while it loads, or if it can't be loaded). */
+export function useRating(uid: string | undefined): Rating | null {
+  return useRatingStatus(uid).rating;
 }
 
 /** "Rating 1204 (+18)", beside the winner at the end of a ranked game. */
@@ -82,20 +90,33 @@ export function RatingResult({ change }: { change: RatingChange | null | undefin
 // The Ranked tab
 // ---------------------------------------------------------------------------
 
-function Row({ bot, selected, onPick }: { bot: RankedBot; selected: boolean; onPick: () => void }) {
+/** A bot in the Ranked tab's grid (the Chairman's is a wide one). */
+function Tile({
+  bot,
+  selected,
+  playing,
+  onPick,
+}: {
+  bot: RankedBot;
+  selected: boolean;
+  /** You have an unfinished game against them. */
+  playing: boolean;
+  onPick: () => void;
+}) {
   return (
     <li>
       <button
         type="button"
-        className={`rk-row${selected ? " on" : ""}${bot.tier === "boss" ? " boss" : ""}`}
+        className={`rk-tile${selected ? " on" : ""}${bot.tier === "boss" ? " boss" : ""}`}
         onClick={onPick}
       >
-        <BotFace id={bot.id} size={34} />
-        <span className="rk-who">
+        {playing && <span className="rk-tile-badge">In play</span>}
+        <BotFace id={bot.id} size={40} />
+        <span className="rk-tile-who">
           <b>{bot.name}</b>
           <span>{bot.style}</span>
         </span>
-        <span className="rk-rating">{bot.rating}</span>
+        <span className="rk-tile-rating">{bot.rating}</span>
       </button>
     </li>
   );
@@ -104,16 +125,21 @@ function Row({ bot, selected, onPick }: { bot: RankedBot; selected: boolean; onP
 function Detail({
   bot,
   rating,
+  failed,
   busy,
   error,
   onPlay,
+  onContinue,
   onBack,
 }: {
   bot: RankedBot;
   rating: Rating | null;
+  failed: boolean;
   busy: boolean;
   error: string | null;
   onPlay: () => void;
+  /** Set when you have an unfinished game against this bot. */
+  onContinue?: () => void;
   onBack: () => void;
 }) {
   const record = rating?.bots[bot.id];
@@ -156,10 +182,20 @@ function Detail({
           </p>
         )}
       </div>
-      {error && <p className="hint bad">{error}</p>}
-      <button type="button" className="btn btn-primary btn-big" disabled={busy || !rating} onClick={onPlay}>
-        {busy ? "Starting…" : "Play ranked"}
-      </button>
+      {(error || failed) && (
+        <p className="hint bad">
+          {error ?? "Ranked games aren't available right now: your rating couldn't be loaded."}
+        </p>
+      )}
+      {onContinue ? (
+        <button type="button" className="btn btn-primary btn-big" onClick={onContinue}>
+          Continue your game
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary btn-big" disabled={busy || !rating} onClick={onPlay}>
+          {busy ? "Starting…" : "Play ranked"}
+        </button>
+      )}
     </section>
   );
 }
@@ -191,7 +227,7 @@ export function RankedHome({
   onOpenRoom: (code: string) => void;
   onPlay: (game: GameState) => void;
 }) {
-  const rating = useRating(uid);
+  const { rating, failed } = useRatingStatus(uid);
   const [view, setView] = useState<View>({ t: "list" });
   const [saved, setSaved] = useState<GameState | null>(null);
   const [joining, setJoining] = useState(false);
@@ -252,13 +288,13 @@ export function RankedHome({
       ? "rose"
       : RANKED_BOTS.reduce((a, b) => (Math.abs(b.rating - you) < Math.abs(a.rating - you) ? b : a)).id;
   const selected = view.t === "bot" ? view.id : nearest;
-  const youBelow = you === null ? undefined : RANKED_BOTS.filter((b) => b.rating > you).at(-1)?.id;
-  const youOnTop = you !== null && RANKED_BOTS.every((b) => b.rating <= you);
-  const here = (
-    <li className="rk-here">
-      <span>You · {you}</span>
-    </li>
-  );
+  const record = rating
+    ? rating.games === 0
+      ? "No ranked games yet"
+      : `${rating.wins} won · ${rating.losses} lost`
+    : failed
+      ? "Couldn't load your rating"
+      : "Loading…";
 
   return (
     <main className="setup">
@@ -266,80 +302,82 @@ export function RankedHome({
         <div className="rk-pane-list">
           {header}
           {tabs}
-          <div className="rk-bar">
-            <span className="rk-you">
-              <span className="token token-static" style={{ background: playerColor(0) }}>
-                {player[0].toUpperCase()}
-              </span>
-              <span>
-                <b>{you ?? "…"}</b>
-                <small>{rating ? `${rating.games} ${rating.games === 1 ? "game" : "games"}` : "Rating"}</small>
-              </span>
+          <div className="rk-me">
+            <span className="token token-static" style={{ background: playerColor(0) }}>
+              {player[0].toUpperCase()}
             </span>
-            {joining ? (
-              <form
-                className="rk-join"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void join();
-                }}
-              >
-                <input
-                  id={codeId}
-                  value={code}
-                  placeholder="Code"
-                  aria-label="Your friend's room code"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  autoFocus
-                  onChange={(e) => setCode(normalizeCode(e.target.value))}
-                />
-                <button className="btn btn-primary" disabled={busy}>
-                  {busy ? "Joining…" : "Join"}
+            <span className="rk-me-who">
+              <b>{player}</b>
+              {saved ? (
+                <button type="button" className="link rk-continue" onClick={() => onPlay(saved)}>
+                  Continue vs {botById(saved.rankedBot!).short} ›
                 </button>
-                <button type="button" className="link small" aria-label="Cancel" onClick={() => setJoining(false)}>
-                  ✕
-                </button>
-              </form>
-            ) : (
-              <div className="rk-friend">
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void invite()}>
-                  Invite a friend
-                </button>
-                <button type="button" className="btn" onClick={() => setJoining(true)}>
-                  Enter a code
-                </button>
-              </div>
-            )}
+              ) : (
+                <small>{record}</small>
+              )}
+            </span>
+            <span className="rk-me-rating">
+              <b>{you ?? (failed ? "—" : "…")}</b>
+              <small>Rating</small>
+            </span>
           </div>
-          {error && view.t === "list" && <p className="hint bad">{error}</p>}
-          {saved && (
-            <div className="saved rk-saved">
-              <span>Ranked game against {botById(saved.rankedBot!).name}</span>
-              <button className="btn btn-primary" onClick={() => onPlay(saved)}>
-                Continue
+          {joining ? (
+            <form
+              className="rk-join"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void join();
+              }}
+            >
+              <input
+                id={codeId}
+                value={code}
+                placeholder="Room code"
+                aria-label="Your friend's room code"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus
+                onChange={(e) => setCode(normalizeCode(e.target.value))}
+              />
+              <button className="btn btn-primary" disabled={busy}>
+                {busy ? "Joining…" : "Join"}
+              </button>
+              <button type="button" className="btn" aria-label="Cancel" onClick={() => setJoining(false)}>
+                ✕
+              </button>
+            </form>
+          ) : (
+            <div className="rk-friend">
+              <button type="button" className="btn" disabled={busy} onClick={() => void invite()}>
+                Invite a friend
+              </button>
+              <button type="button" className="btn" onClick={() => setJoining(true)}>
+                Enter a code
               </button>
             </div>
           )}
+          {error && view.t === "list" && <p className="hint bad">{error}</p>}
           {RANKED_TIERS.map((tier) => {
             const bots = RANKED_BOTS.filter((b) => b.tier === tier.id);
             return (
-              <Fragment key={tier.id}>
-                <h2 className={`rk-tier rk-tier-${tier.id}`}>
+              <section key={tier.id} className={`rk-group rk-group-${tier.id}`}>
+                <h2 className="rk-tier">
                   <span>{tier.label}</span>
                   <span>{bots.length > 1 ? `${bots.at(-1)!.rating}–${bots[0].rating}` : bots[0].rating}</span>
                 </h2>
-                <ul className="rk-list">
-                  {tier.id === "boss" && youOnTop && here}
+                <ul className="rk-grid">
                   {bots.map((b) => (
-                    <Fragment key={b.id}>
-                      <Row bot={b} selected={b.id === selected} onPick={() => setView({ t: "bot", id: b.id })} />
-                      {b.id === youBelow && here}
-                    </Fragment>
+                    <Tile
+                      key={b.id}
+                      bot={b}
+                      selected={b.id === selected}
+                      playing={saved?.rankedBot === b.id}
+                      onPick={() => setView({ t: "bot", id: b.id })}
+                    />
                   ))}
                 </ul>
-              </Fragment>
+              </section>
             );
           })}
         </div>
@@ -347,9 +385,11 @@ export function RankedHome({
           <Detail
             bot={botById(selected)}
             rating={rating}
+            failed={failed}
             busy={busy}
             error={view.t === "bot" ? error : null}
             onPlay={() => void play(botById(selected))}
+            onContinue={saved?.rankedBot === selected ? () => onPlay(saved) : undefined}
             onBack={() => setView({ t: "list" })}
           />
         </div>
