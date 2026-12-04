@@ -80,6 +80,16 @@ at least a point either way).
 - **The bots' ratings** were measured by having them play each other (see `ranked.ts` for how), not set by
   hand.
 
+**Game history** (for a history screen to come): every game's outcome is saved for each player who played
+it, at `stockMarketHistory/{uid}/games/{id}` (`games/stock-market/lib/history.ts`): mode (ranked against a
+bot, ranked against a friend, online, or on this device), result (won, lost, or for a ranked bot game also
+playing or abandoned), everyone's name, account or bot and final net worth, the winner, target, turns, the
+rating before and after (ranked), the room code (online), and when it ended (and started, for ranked bot
+games). Each device writes only its own player's records: ranked games in the same transaction as the
+rating, online games once won (the id is the room code and version, so a reload doesn't save it twice),
+and games on this device only when one person played against bots (with several people at one device
+there's no knowing which is the account's owner). Anyone signed in can read them; nobody can delete them.
+
 **Simultaneous turns** (a lobby setting, online only): everyone plays each round at once, privately
 (`games/stock-market/lib/simultaneous.ts`, `components/SimulGame.tsx`).
 
@@ -235,6 +245,7 @@ in its own folder; the only shared code is the account (Firebase sign-in), so on
 | `games/stock-market/lib/engine.ts` | All game rules: state, turn phases and actions |
 | `games/stock-market/lib/bot.ts`, `games/stock-market/lib/hardBot.ts` | Computer players: Easy and Normal, and Hard (works out each roll's odds before it rolls) |
 | `games/stock-market/lib/ranked.ts`, `lib/rankedBots.ts`, `lib/ratings.ts` | Ranked mode: the ten ranked computer players (names, groups, measured ratings) and Elo stakes; how each bot plays; players' ratings in Firestore |
+| `games/stock-market/lib/history.ts` | Game history: each player's record of every game, in Firestore |
 | `games/stock-market/components/Ranked.tsx`, `BotFace.tsx` | The home screen's Ranked tab, ranked games against a bot, and the bots' portraits |
 | `games/stock-market/lib/online.ts`, `games/stock-market/lib/rooms.ts` | Online play: resolving moves, rooms in Firestore |
 | `games/stock-market/components/` | Board, price tracker, dice, the game screen, and the online lobby/game (`OnlineRoom.tsx`) |

@@ -22,6 +22,7 @@ import {
   onlineAvailable,
   useFirebaseUser,
 } from "@/shared/firebase";
+import { describeGame, localGameId, recordGame } from "@/games/stock-market/lib/history";
 import { enterRoom, isRoomCode, normalizeCode, ROOM_CODE_MAX_LENGTH } from "@/games/stock-market/lib/rooms";
 import { useStockMarketPresence, type PresenceStatus } from "@/games/stock-market/lib/presence";
 
@@ -152,7 +153,19 @@ export default function Home() {
     });
   };
 
-  if (game) return <LocalGame key={game.key} initial={game.state} onQuit={leaveLocalGame} />;
+  // A game on this device goes in the account's history when one person played it against bots
+  // (with several people at one device, there's no telling which of them is the account's owner).
+  const recordLocalGame = (state: GameState) => {
+    const humans = state.players.filter((p) => !p.isBot);
+    if (!user || humans.length !== 1) return;
+    const game = { state, seat: humans[0].id };
+    recordGame(user.uid, localGameId(state), describeGame(game, "local")).catch((e: Error) =>
+      console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
+    );
+  };
+
+  if (game)
+    return <LocalGame key={game.key} initial={game.state} onGameOver={recordLocalGame} onQuit={leaveLocalGame} />;
 
   if (rankedGame && user)
     return (

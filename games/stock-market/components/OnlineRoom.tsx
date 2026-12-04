@@ -32,6 +32,7 @@ import { Notice, useRemoved } from "./RoomNotice";
 import SimulGame from "./SimulGame";
 import { RatingResult, useRating } from "./Ranked";
 import { RANKED_TARGET, ratingStakes } from "@/games/stock-market/lib/ranked";
+import { describeGame, recordGame } from "@/games/stock-market/lib/history";
 import { settleFriendGame, type RatingChange } from "@/games/stock-market/lib/ratings";
 import { restartConnection } from "@/shared/firebase";
 
@@ -501,24 +502,31 @@ function OnlineGame({ room, uid, onQuit }: { room: Room; uid: string; onQuit: ()
   const authoritative = known.state!;
   const mySeat = room.seats.findIndex((s) => s.uid === uid);
 
-  // Ranked: once the saved game is won, settle this player's rating (once per game: the key is
-  // the room and the version the winning move was saved as), from the ratings saved at the start.
+  // Once the saved game is won, settle it for this player, once per game (the key is the room and
+  // the version the winning move was saved as): the game goes in their history, and a ranked game
+  // also settles their rating, from the ratings saved when it started.
   const [rankedChange, setRankedChange] = useState<RatingChange | null | undefined>(undefined);
-  const settleKey =
-    room.ranked && mySeat >= 0 && authoritative.phase.t === "gameOver" ? `${room.code}:${known.version}` : null;
+  const settleKey = mySeat >= 0 && authoritative.phase.t === "gameOver" ? `${room.code}-${known.version}` : null;
   const settled = useRef<string | null>(null);
   useEffect(() => {
     if (!settleKey || settled.current === settleKey || authoritative.phase.t !== "gameOver") return;
+    const game = { state: authoritative, seat: mySeat, uids: room.seats.map((s) => s.uid), room: room.code };
+    if (!room.ranked) {
+      settled.current = settleKey;
+      recordGame(uid, settleKey, describeGame(game, "online")).catch((e: Error) =>
+        console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
+      );
+      return;
+    }
     const ratings = known.rankedRatings;
     const them = room.seats[1 - mySeat]?.uid;
     if (!ratings || !them || ratings[uid] === undefined || ratings[them] === undefined) return;
     settled.current = settleKey;
-    const won = authoritative.phase.winnerId === mySeat;
-    settleFriendGame(uid, settleKey, won, ratings[uid], ratings[them]).then(setRankedChange, (e: Error) => {
+    settleFriendGame(uid, settleKey, ratings[uid], ratings[them], game).then(setRankedChange, (e: Error) => {
       console.warn(`[stock-market] couldn't save the ranked result: ${e.message}`);
       setRankedChange(null);
     });
-  }, [settleKey, authoritative, known.rankedRatings, room.seats, mySeat, uid]);
+  }, [settleKey, authoritative, known.rankedRatings, room.seats, room.ranked, room.code, mySeat, uid]);
   // Based on what the board shows, so the panel doesn't flicker to "waiting" while your
   // own move is saving and replaying.
   const choosing = display.phase.t === "chooseCareers";

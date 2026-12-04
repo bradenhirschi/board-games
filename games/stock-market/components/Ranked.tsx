@@ -12,7 +12,14 @@ import {
   type RankedBot,
   type RankedBotId,
 } from "../lib/ranked";
-import { finishBotGame, startBotGame, watchRating, type Rating, type RatingChange } from "../lib/ratings";
+import {
+  finishBotGame,
+  newRankedGameId,
+  startBotGame,
+  watchRating,
+  type Rating,
+  type RatingChange,
+} from "../lib/ratings";
 import { RoomError, isRoomCode, joinRoom, normalizeCode, openRankedRoom } from "../lib/rooms";
 import { authErrorMessage, ensureUser } from "@/shared/firebase";
 
@@ -276,9 +283,10 @@ export function RankedHome({
         !window.confirm(`Start a new game? Your game against ${botById(saved.rankedBot!).name} counts as lost.`)
       )
         return;
-      const id = await startBotGame(user.uid, bot.id);
+      const game = newRankedGame(player, bot, newRankedGameId());
+      await startBotGame(user.uid, game);
       clearRankedGame();
-      onPlay(newRankedGame(player, bot, id));
+      onPlay(game);
     });
 
   // Big screens show a bot's page beside the list all the time: start on the one closest to you.
@@ -406,13 +414,11 @@ export function RankedGame({ initial, uid, onQuit }: { initial: GameState; uid: 
   // undefined while saving the result; null if there was nothing to settle.
   const [change, setChange] = useState<RatingChange | null | undefined>(undefined);
   const [over, setOver] = useState(false);
-  const me = initial.players.findIndex((p) => !p.isBot);
 
   const settle = (state: GameState) => {
     setOver(true);
     clearRankedGame();
-    const won = state.phase.t === "gameOver" && state.phase.winnerId === me;
-    finishBotGame(uid, state.rankedGameId ?? "", won).then(setChange, (e: Error) => {
+    finishBotGame(uid, state).then(setChange, (e: Error) => {
       console.warn(`[stock-market] couldn't save the ranked result: ${e.message}`);
       setChange(null);
     });

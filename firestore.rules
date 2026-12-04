@@ -158,6 +158,18 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    // Each player's game history, a record per game (see lib/history.ts): anyone signed in may read
+    // it; each player's device writes only their own records, and none are ever deleted.
+    match /stockMarketHistory/{uid}/games/{gameId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['mode', 'result', 'target', 'turns', 'winner', 'players', 'rating', 'room', 'startedAt', 'endedAt'])
+        && request.resource.data.mode in ['ranked-bot', 'ranked-friend', 'online', 'local']
+        && request.resource.data.result in ['won', 'lost', 'playing', 'abandoned']
+        && request.resource.data.players is list
+        && request.resource.data.players.size() <= 32;
+    }
+
     match /stockMarketPresence/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid

@@ -351,6 +351,44 @@ describe("ranked", () => {
     await assertFails(mine.set(rating({ updatedAt: new Date() })));
   });
 
+  const record = (over: Record<string, unknown> = {}) => ({
+    mode: "ranked-bot",
+    result: "won",
+    target: 1_000_000,
+    turns: 90,
+    winner: "Amy",
+    players: [
+      { name: "Amy", uid: null, bot: null, worth: 1_004_000, me: true },
+      { name: "Pete", uid: null, bot: "pete", worth: 212_000, me: false },
+    ],
+    rating: { before: 1000, after: 1003 },
+    room: null,
+    startedAt: now(),
+    endedAt: now(),
+    ...over,
+  });
+
+  it("lets players read anyone's game history but write only their own", async () => {
+    const game = "stockMarketHistory/amy/games/abc123";
+    await assertSucceeds(db("amy").doc(game).set(record()));
+    await assertSucceeds(db("amy").doc(game).update({ result: "abandoned" }));
+    await assertSucceeds(db("host").doc(game).get());
+    await assertSucceeds(db("host").collection("stockMarketHistory/amy/games").get());
+    await assertFails(db("host").doc(game).set(record()));
+    await assertFails(db("host").doc("stockMarketHistory/host/games/abc123").delete());
+    await assertFails(db("amy").doc(game).delete());
+    await assertFails(env.unauthenticatedContext().firestore().doc(game).get());
+  });
+
+  it("keeps history records to their known fields", async () => {
+    const game = db("amy").doc("stockMarketHistory/amy/games/abc124");
+    await assertFails(game.set(record({ email: "amy@example.com" })));
+    await assertFails(game.set(record({ mode: "practice" })));
+    await assertFails(game.set(record({ result: "draw" })));
+    await assertFails(game.set(record({ players: "Amy, Pete" })));
+    await assertSucceeds(game.set(record({ mode: "online", room: "FAM", rating: null, startedAt: null })));
+  });
+
   it("lets a host open a ranked room, and only the host change it in the lobby", async () => {
     const create = (code: string, ranked: unknown) =>
       db("host").doc(`stockMarketRooms/${code}`).set(lobby({ code, ranked }));

@@ -2,6 +2,8 @@
 
 import { doc, onSnapshot, runTransaction, serverTimestamp, type DocumentData } from "firebase/firestore";
 import { firebase } from "@/shared/firebase";
+import type { GameState } from "./engine";
+import { describeGame, historyRef, type PlayedGame } from "./history";
 import { RANKED_BOTS, START_RATING, ratingStakes, type RankedBotId } from "./ranked";
 
 /**
@@ -11,6 +13,7 @@ import { RANKED_BOTS, START_RATING, ratingStakes, type RankedBotId } from "./ran
  *   win if they win it, so leaving a game you're losing doesn't save your rating;
  * - against a friend, each player's device settles the game once it sees it won, from the ratings
  *   the room saved when the game started (`Room.rankedRatings`).
+ * Each also writes the game's record in the player's history (`history.ts`), in the same transaction.
  */
 
 export const RATINGS = "stockMarketRatings";
@@ -33,7 +36,7 @@ export interface Rating {
   bots: Partial<Record<RankedBotId, { w: number; l: number }>>;
   /** A bot game in progress (already counted as a loss). */
   pending: PendingGame | null;
-  /** The last friend game settled ("CODE:version"), so it only counts once. */
+  /** The last friend game settled ("CODE-version", also its history record's id), so it only counts once. */
   lastFriendGame: string | null;
 }
 
@@ -82,11 +85,22 @@ export function watchRating(uid: string, onRating: (r: Rating) => void, onError:
 
 const botRating = (id: RankedBotId) => RANKED_BOTS.find((b) => b.id === id)!.rating;
 
-/** Start a ranked game against a bot: it counts as a loss until it's won. Returns the game's id. */
-export async function startBotGame(uid: string, bot: RankedBotId): Promise<string> {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+/** A new ranked game's id (`GameState.rankedGameId`, and its history record's). */
+export const newRankedGameId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** The human's seat in a ranked game against a bot. */
+const humanSeat = (state: GameState) => state.players.findIndex((p) => !p.isBot);
+
+/**
+ * Start a ranked game against a bot (`state` is the new game, with `rankedBot` and `rankedGameId`):
+ * it counts as a loss until it's won. A game left unfinished before it is marked abandoned.
+ */
+export async function startBotGame(uid: string, state: GameState): Promise<void> {
+  const bot = state.rankedBot!;
+  const id = state.rankedGameId!;
   await runTransaction(firebase().db, async (tx) => {
     const r = parseRating((await tx.get(ratingRef(uid))).data());
+    const left = r.pending ? await tx.get(historyRef(uid, r.pending.id)) : null;
     const { win, lose } = ratingStakes(r.rating, botRating(bot));
     const record = r.bots[bot] ?? { w: 0, l: 0 };
     tx.set(
@@ -100,49 +114,68 @@ export async function startBotGame(uid: string, bot: RankedBotId): Promise<strin
         pending: { id, bot, win, lose },
       }),
     );
+    if (left?.exists()) tx.update(left.ref, { result: "abandoned", endedAt: serverTimestamp() });
+    tx.set(historyRef(uid, id), {
+      ...describeGame({ state, seat: humanSeat(state) }, "ranked-bot", { before: r.rating, after: r.rating - lose }),
+      startedAt: serverTimestamp(),
+      endedAt: null,
+    });
   });
-  return id;
 }
 
-/** Settle a bot game: a win takes back the loss and adds the win. Null if it was already settled. */
-export async function finishBotGame(uid: string, id: string, won: boolean): Promise<RatingChange | null> {
+/**
+ * Settle a ranked game against a bot once it's over (`state` is how it ended): a win takes back the
+ * loss and adds the win. Null if it was already settled.
+ */
+export async function finishBotGame(uid: string, state: GameState): Promise<RatingChange | null> {
+  const id = state.rankedGameId ?? "";
+  const won = state.phase.t === "gameOver" && state.phase.winnerId === humanSeat(state);
   return runTransaction(firebase().db, async (tx) => {
     const r = parseRating((await tx.get(ratingRef(uid))).data());
     const p = r.pending;
     if (!p || p.id !== id) return null;
     const before = r.rating + p.lose;
+    const after = won ? before + p.win : r.rating;
     if (!won) {
       tx.set(ratingRef(uid), toDoc({ ...r, pending: null }));
-      return { before, after: r.rating };
+    } else {
+      const record = r.bots[p.bot] ?? { w: 0, l: 1 };
+      tx.set(
+        ratingRef(uid),
+        toDoc({
+          ...r,
+          rating: after,
+          wins: r.wins + 1,
+          losses: Math.max(0, r.losses - 1),
+          bots: { ...r.bots, [p.bot]: { w: record.w + 1, l: Math.max(0, record.l - 1) } },
+          pending: null,
+        }),
+      );
     }
-    const record = r.bots[p.bot] ?? { w: 0, l: 1 };
-    const after = before + p.win;
     tx.set(
-      ratingRef(uid),
-      toDoc({
-        ...r,
-        rating: after,
-        wins: r.wins + 1,
-        losses: Math.max(0, r.losses - 1),
-        bots: { ...r.bots, [p.bot]: { w: record.w + 1, l: Math.max(0, record.l - 1) } },
-        pending: null,
-      }),
+      historyRef(uid, id),
+      {
+        ...describeGame({ state, seat: humanSeat(state) }, "ranked-bot", { before, after }),
+        endedAt: serverTimestamp(),
+      },
+      { merge: true },
     );
     return { before, after };
   });
 }
 
 /**
- * Settle a friend game (once per `key`), from both players' ratings when it started. Null if this
- * game was already settled.
+ * Settle a friend game (once per `key`), from both players' ratings when it started, and record it
+ * (`game` is how it ended, for this player). Null if this game was already settled.
  */
 export async function settleFriendGame(
   uid: string,
   key: string,
-  won: boolean,
   mine: number,
   theirs: number,
+  game: PlayedGame,
 ): Promise<RatingChange | null> {
+  const won = game.state.phase.t === "gameOver" && game.state.phase.winnerId === game.seat;
   return runTransaction(firebase().db, async (tx) => {
     const r = parseRating((await tx.get(ratingRef(uid))).data());
     if (r.lastFriendGame === key) return null;
@@ -159,6 +192,11 @@ export async function settleFriendGame(
         lastFriendGame: key,
       }),
     );
+    tx.set(historyRef(uid, key), {
+      ...describeGame(game, "ranked-friend", { before: r.rating, after }),
+      startedAt: null,
+      endedAt: serverTimestamp(),
+    });
     return { before: r.rating, after };
   });
 }
