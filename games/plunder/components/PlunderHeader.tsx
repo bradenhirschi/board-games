@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   authErrorMessage,
   ensureUser,
@@ -38,6 +38,7 @@ export default function PlunderHeader(props: HeaderProps) {
 function AccountMenu({ user, name, setName }: HeaderProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameId = useId();
   const googleName = user && !user.isAnonymous ? (user.displayName ?? user.email ?? "your Google account") : null;
 
   const changeAccount = async () => {
@@ -60,13 +61,26 @@ function AccountMenu({ user, name, setName }: HeaderProps) {
 
   return (
     <details className="pl-account">
-      <summary aria-label="Account">
+      <summary aria-label="Profile">
         <svg className="pl-profile-picture" viewBox="0 0 44 44" aria-hidden="true">
           <circle cx="22" cy="17" r="7" />
           <path d="M8.5 37c1.6-7.4 7-11 13.5-11s11.9 3.6 13.5 11" />
         </svg>
       </summary>
-      <section className="pl-account-panel" aria-label="Account">
+      <section className="pl-account-panel" aria-label="Profile">
+        <label className="pl-home-label" htmlFor={nameId}>
+          Your name
+        </label>
+        <input
+          id={nameId}
+          className="pl-input"
+          value={name}
+          maxLength={14}
+          placeholder="Captain"
+          autoComplete="nickname"
+          onChange={(e) => setName(e.target.value)}
+        />
+        <small className="pl-muted">What other players see. Changes apply to your next game.</small>
         <h2 className="pl-home-heading">Account</h2>
         <p>
           {googleName ? (

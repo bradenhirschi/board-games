@@ -21,6 +21,8 @@ import {
 } from "./engine";
 import { firebase } from "@/shared/firebase";
 import { resolve, type Resolved } from "./online";
+import { RANKED_TARGET, START_RATING } from "./ranked";
+import { RATINGS } from "./ratings";
 import { beginRounds, simulReplaceWithBot, stageKey } from "./simultaneous";
 
 /**
@@ -61,6 +63,10 @@ export interface Room extends GameSettings {
   over: boolean;
   /** When the room was last saved (server time, ms). */
   updatedAt: number | null;
+  /** A ranked one-on-one game between two friends (fixed settings, no bots). */
+  ranked: boolean;
+  /** Ranked: each player's rating when the game started (by account), which the result is worked out from. */
+  rankedRatings: Record<string, number> | null;
 }
 
 const ROOM_CODE_MIN_LENGTH = 3;
@@ -126,6 +132,8 @@ function parseRoom(data: DocumentData): Room {
     stageStartedAt: data.stageStartedAt instanceof Timestamp ? data.stageStartedAt.toMillis() : null,
     over: data.over === true,
     updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : null,
+    ranked: data.ranked === true,
+    rankedRatings: data.rankedRatings ?? null,
   };
 }
 
@@ -230,13 +238,48 @@ async function takeSeat(code: string, uid: string, name: string, createIfMissing
     }
     if (room.memberUids.includes(uid)) return;
     if (room.status !== "lobby") throw new RoomError("That game has already started.");
-    if (room.seats.length >= MAX_PLAYERS) throw new RoomError("That room is full.");
+    if (room.seats.length >= (room.ranked ? 2 : MAX_PLAYERS)) throw new RoomError("That room is full.");
     tx.update(ref, {
       seats: [...room.seats, { uid, name, isBot: false }],
       memberUids: [...room.memberUids, uid],
       updatedAt: serverTimestamp(),
     });
   });
+}
+
+/** Ranked room codes: no 0/O or 1/I, so they read clearly when shared. */
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Open a ranked one-on-one room under a new random code, hosted by this player. Returns the code. */
+export async function openRankedRoom(uid: string, name: string): Promise<string> {
+  for (;;) {
+    const letter = () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+    const code = Array.from({ length: 6 }, letter).join("");
+    const opened = await saveRoom(async (tx) => {
+      if ((await tx.get(roomRef(code))).exists()) return false;
+      tx.set(roomRef(code), {
+        code,
+        hostUid: uid,
+        status: "lobby",
+        ranked: true,
+        target: RANKED_TARGET,
+        startWithCash: true,
+        balancedCareers: false,
+        simultaneous: false,
+        botLevel: "normal",
+        seats: [{ uid, name, isBot: false }],
+        memberUids: [uid],
+        version: 0,
+        stateJson: null,
+        replayJson: null,
+        currentUid: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    });
+    if (opened) return code;
+  }
 }
 
 /** Change lobby settings and seats (host), or leave the lobby (anyone). */
@@ -293,6 +336,17 @@ export async function startGame(code: string): Promise<void> {
     const room = parseRoom(snap.data());
     if (room.status !== "lobby") return;
     if (room.seats.length < MIN_PLAYERS) throw new RoomError(`You need at least ${MIN_PLAYERS} players.`);
+    // Ranked: save both players' ratings now; the result is worked out from them.
+    let rankedRatings: Record<string, number> | null = null;
+    if (room.ranked) {
+      if (room.seats.length !== 2 || room.seats.some((seat) => !seat.uid))
+        throw new RoomError("A ranked game is for two players.");
+      rankedRatings = {};
+      for (const seat of room.seats) {
+        const rating = (await tx.get(doc(firebase().db, RATINGS, seat.uid!))).data()?.rating;
+        rankedRatings[seat.uid!] = typeof rating === "number" ? rating : START_RATING;
+      }
+    }
     const created = newGame(
       room.seats.map((s) => ({ name: s.name, isBot: s.isBot })),
       room.target,
@@ -311,6 +365,7 @@ export async function startGame(code: string): Promise<void> {
       replayJson: null,
       currentUid: seatUid(state, room.seats),
       ...(state.simul ? { stageStartedAt: serverTimestamp() } : {}),
+      ...(rankedRatings ? { rankedRatings } : {}),
       updatedAt: serverTimestamp(),
     });
   });

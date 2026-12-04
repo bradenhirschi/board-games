@@ -14,6 +14,7 @@ import {
   type Dir,
 } from "./board";
 import type { SimulState } from "./simultaneous";
+import type { RankedBotId } from "./ranked";
 import { MARKET_START, STOCKS, STOCK_ORDER, lowestPrice, moveMarket, priceAt, type StockId } from "./stocks";
 
 // ---------------------------------------------------------------------------
@@ -109,6 +110,10 @@ export interface GameState {
   turnLogStart?: number;
   /** How well the computer players play (older saves: normal). */
   botLevel?: BotLevel;
+  /** A ranked game against a computer player: which one (it plays instead of `botLevel`). */
+  rankedBot?: RankedBotId;
+  /** That ranked game's id, to settle the right game on the player's rating (see `ratings.ts`). */
+  rankedGameId?: string;
   /** "Balanced Occupations": Policeman pays $150 and Prospector $600 (older saves: off). */
   balancedCareers?: boolean;
   /** Online "Simultaneous turns": everyone plays each round at once (see `simultaneous.ts`). */

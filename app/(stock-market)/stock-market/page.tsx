@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import LocalGame, { SAVE_KEY } from "@/games/stock-market/components/Game";
 import GameSettingsFields from "@/games/stock-market/components/GameSettingsFields";
 import OnlineRoom from "@/games/stock-market/components/OnlineRoom";
+import { RankedGame, RankedHome } from "@/games/stock-market/components/Ranked";
 import StockMarketHeader from "@/games/stock-market/components/StockMarketHeader";
 import {
   DEFAULT_TARGET,
@@ -21,6 +22,7 @@ import {
   onlineAvailable,
   useFirebaseUser,
 } from "@/shared/firebase";
+import { describeGame, localGameId, recordGame } from "@/games/stock-market/lib/history";
 import { enterRoom, isRoomCode, normalizeCode, ROOM_CODE_MAX_LENGTH } from "@/games/stock-market/lib/rooms";
 import { useStockMarketPresence, type PresenceStatus } from "@/games/stock-market/lib/presence";
 
@@ -72,6 +74,7 @@ export default function Home() {
     balancedCareers: false,
   });
   const [game, setGame] = useState<{ key: number; state: GameState } | null>(null);
+  const [rankedGame, setRankedGame] = useState<{ key: number; state: GameState } | null>(null);
   const [saved, setSaved] = useState<GameState | null>(null);
   const [room, setRoom] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -82,8 +85,8 @@ export default function Home() {
   const { players: onlinePlayers, unavailable } = useStockMarketPresence(
     user?.uid,
     name.trim() || "Player",
-    roomStatus ?? (game ? "playing" : "home"),
-    !room && !game && !localSetup,
+    roomStatus ?? (game || rankedGame ? "playing" : "home"),
+    !room && !game && !rankedGame && !localSetup,
   );
 
   useEffect(() => {
@@ -102,7 +105,7 @@ export default function Home() {
     setSaved(loadSaved());
     setName(readStorage(NAME_KEY) ?? "");
     const savedTab = readStorage(TAB_KEY);
-    if (savedTab === "local" || (savedTab === "online" && onlineAvailable)) setTab(savedTab);
+    if (savedTab === "local" || ((savedTab === "online" || savedTab === "ranked") && onlineAvailable)) setTab(savedTab);
     const fromUrl = normalizeCode(new URLSearchParams(window.location.search).get("room") ?? "");
     if (isRoomCode(fromUrl) && onlineAvailable) setRoom(fromUrl);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -150,7 +153,24 @@ export default function Home() {
     });
   };
 
-  if (game) return <LocalGame key={game.key} initial={game.state} onQuit={leaveLocalGame} />;
+  // A game on this device goes in the account's history when one person played it against bots
+  // (with several people at one device, there's no telling which of them is the account's owner).
+  const recordLocalGame = (state: GameState) => {
+    const humans = state.players.filter((p) => !p.isBot);
+    if (!user || humans.length !== 1) return;
+    const game = { state, seat: humans[0].id };
+    recordGame(user.uid, localGameId(state), describeGame(game, "local")).catch((e: Error) =>
+      console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
+    );
+  };
+
+  if (game)
+    return <LocalGame key={game.key} initial={game.state} onGameOver={recordLocalGame} onQuit={leaveLocalGame} />;
+
+  if (rankedGame && user)
+    return (
+      <RankedGame key={rankedGame.key} initial={rankedGame.state} uid={user.uid} onQuit={() => setRankedGame(null)} />
+    );
 
   if (localSetup) {
     return (
@@ -233,37 +253,53 @@ export default function Home() {
     );
   }
 
+  const tabs = onlineAvailable && (
+    <div className="home-tabs" role="group" aria-label="Play mode">
+      {(
+        [
+          ["online", "Online"],
+          ["ranked", "Ranked"],
+          ["local", "On this device"],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={tab === id}
+          className={tab === id ? "on" : ""}
+          onClick={() => {
+            setTab(id);
+            writeStorage(TAB_KEY, id);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab === "ranked" && onlineAvailable) {
+    return (
+      <RankedHome
+        header={header}
+        tabs={tabs}
+        uid={user?.uid}
+        name={name}
+        onOpenRoom={openRoom}
+        onPlay={(state) => setRankedGame({ key: Date.now(), state })}
+      />
+    );
+  }
+
   return (
     <main className="setup">
       <div className="setup-card">
         {header}
 
-        {onlineAvailable && (
-          <div className="home-tabs" role="group" aria-label="Play mode">
-            {(
-              [
-                ["online", "Online"],
-                ["local", "On this device"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={tab === id}
-                className={tab === id ? "on" : ""}
-                onClick={() => {
-                  setTab(id);
-                  writeStorage(TAB_KEY, id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        {tabs}
 
         {tab === "online" && onlineAvailable && (
-          <OnlineStart name={name} setName={updateName} onOpenRoom={openRoom} />
+          <OnlineStart name={name} onOpenRoom={openRoom} />
         )}
 
         {tab === "local" && (
@@ -277,7 +313,16 @@ export default function Home() {
               </div>
             )}
 
-            <button type="button" className="btn btn-primary" onClick={() => setLocalSetup(true)}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                // You're the first player, under your profile name (the others type theirs).
+                if (!players[0].isBot && /^Player \d+$/.test(players[0].name) && name.trim())
+                  update(0, { name: name.trim() });
+                setLocalSetup(true);
+              }}
+            >
               New local game
             </button>
           </section>
@@ -312,22 +357,15 @@ export default function Home() {
   );
 }
 
-type Tab = "online" | "local";
+type Tab = "online" | "ranked" | "local";
 const PRESENCE_LABELS: Record<PresenceStatus, string> = {
   home: "On home screen",
   lobby: "Waiting in room",
   playing: "In a game",
 };
 
-function OnlineStart({
-  name,
-  setName,
-  onOpenRoom,
-}: {
-  name: string;
-  setName: (name: string) => void;
-  onOpenRoom: (code: string) => void;
-}) {
+/** A room code: a new code opens a room (you host), an existing one joins it. Your name is in the profile menu. */
+function OnlineStart({ name, onOpenRoom }: { name: string; onOpenRoom: (code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -354,10 +392,6 @@ function OnlineStart({
 
   return (
     <section className="online-start">
-      <label className="stock-home-field">
-        <span className="home-label">Your name</span>
-        <input value={name} maxLength={16} placeholder="Player" autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
-      </label>
       <form
         className="stock-home-room-form"
         onSubmit={(e) => {

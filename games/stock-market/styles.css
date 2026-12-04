@@ -1483,9 +1483,13 @@ button.link {
   min-height: 100vh;
   min-height: 100dvh;
 }
+/* Home cards start at the same height whatever the tab holds, so the tabs never move. */
+.setup {
+  place-items: start center;
+  padding-top: max(16px, 5vh);
+}
 @media (max-width: 600px) {
   .setup {
-    place-items: start center;
     padding: 12px;
   }
 }
@@ -2313,7 +2317,8 @@ button.link {
 /* Home screen: Online / On this device tabs. */
 .home-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin: 18px 0 16px;
   padding: 3px;
   border: var(--border);
@@ -2852,6 +2857,22 @@ button.link {
   .m-top .m-players {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  }
+}
+@media (max-width: 900px) {
+  /* Net worths are cut off like the names when they don't fit. */
+  .m-top .m-chip-text span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Against one other player, their card fills the space (nothing to scroll, so no fade). */
+  .m-top .m-players-one {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .m-top .m-players-one .m-chip:not(.m-me) {
+    flex: 1 1 auto;
+    width: auto;
   }
 }
 
@@ -3561,4 +3582,479 @@ button.link {
 }
 .players-picked {
   box-shadow: inset 0 0 0 1.5px var(--ink);
+}/* Ranked: the home tab (your rating, the friend buttons, the opponents in groups), a bot's page,
+   the one-on-one lobby and the rating change at the end. The list and a bot's page take turns in
+   the same card as the other tabs. */
+/* Your rating, full width. */
+.rk-me {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 10px;
+  background: var(--highlight);
+  border-radius: 10px;
+}
+.rk-me .token {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.rk-me-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.rk-me-who b {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rk-me-who small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rk-continue {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+.rk-me-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+}
+.rk-me-rating b {
+  font-family: var(--mono);
+  font-size: 26px;
+  color: var(--ink);
+}
+.rk-me-rating small {
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* Invite a friend / Enter a code: a row of two equal buttons, shaped like the tabs above. */
+.rk-friend,
+.rk .rk-join {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.rk-friend .btn,
+.rk-join .btn {
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rk .rk-join {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.rk-join input {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+/* The opponents: a section for each group, a grid of tiles in each. */
+.rk-tier {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 12px 0 5px;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.rk-tier span:last-child {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.rk-group-boss .rk-tier {
+  color: #a8841f;
+}
+.rk-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rk-group-boss .rk-grid {
+  grid-template-columns: 1fr;
+}
+.rk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 5px 7px;
+  background: var(--card);
+  border: 1.5px solid var(--rule);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.rk-tile:hover {
+  border-color: var(--ink);
+}
+.rk-tile-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rk-tile.boss .rk-tile-badge {
+  position: static;
+  order: 3;
+}
+.rk-tile .face {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.rk-tile-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.2;
+}
+.rk-tile-who b {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rk-tile-who span {
+  display: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.rk-tile-rating {
+  font-family: var(--mono);
+  line-height: 1.2;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rk-tile.boss {
+  flex-direction: row;
+  gap: 10px;
+  padding: 7px 14px 7px 9px;
+  text-align: left;
+  background: linear-gradient(90deg, rgb(217 180 74 / 0.24), rgb(217 180 74 / 0.08));
+  border-color: rgb(217 180 74 / 0.75);
+}
+.rk-tile.boss:hover {
+  border-color: #a8841f;
+}
+.rk-tile.boss .rk-tile-who {
+  flex: 1;
+}
+.rk-tile.boss .rk-tile-who b {
+  font-size: 15px;
+}
+.rk-tile.boss .rk-tile-who span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rk-tile.boss .rk-tile-rating {
+  font-size: 15px;
+  color: var(--ink);
+}
+.rk-rating {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.rk-back {
+  align-self: flex-start;
+}
+.rk-detail {
+  display: flex;
+  flex-direction: column;
+}
+.rk-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 4px;
+}
+.rk-tier-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rk-hero h2 {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 26px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.rk-hero-rating {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rk-hero-rating b {
+  font-family: var(--mono);
+  font-size: 22px;
+  color: var(--ink);
+  margin-right: 4px;
+}
+.rk-detail blockquote {
+  margin: 10px 0 0;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: var(--ink);
+}
+.rk-detail .home-heading {
+  margin: 16px 0 6px;
+}
+.rk-habits {
+  list-style: disc;
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.rk-habits li::marker {
+  color: var(--accent);
+}
+.rk-record {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: var(--highlight);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.rk-record p {
+  margin: 0;
+}
+.rk-stakes-line b,
+.rk-stakes b {
+  font-family: var(--mono);
+}
+.rk-invite-title {
+  margin: 14px 0 2px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 26px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.rk-rules {
+  margin: 0;
+  font-size: 13.5px;
+}
+.lobby-seats .rk-rating {
+  margin-left: auto;
+}
+.rk-empty-token {
+  background: none !important;
+  border: 2px dashed var(--rule);
+  color: var(--muted);
+  box-shadow: none;
+}
+.rk-stakes {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--highlight);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: center;
+}
+.rk-stakes b {
+  font-size: 16px;
+}
+.turn-over-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.rk-result {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rk-result b {
+  font-family: var(--mono);
+}
+/* Phones show one view at a time: the list or a bot's page. */
+.rk-pane-side {
+  display: none;
+}
+.rk-view-bot .rk-pane-list {
+  display: none;
+}
+.rk-view-bot .rk-pane-side {
+  display: block;
+}
+/* Big screens: the same card as the other tabs (so the tabs stay put), with bigger tiles. */
+@media (min-width: 900px) {
+  .rk-tile:not(.boss) {
+    padding: 10px 8px 8px;
+    gap: 4px;
+  }
+  .rk-tile:not(.boss) .face {
+    width: 46px;
+    height: 46px;
+  }
+  .rk-tile .rk-tile-who b {
+    font-size: 14px;
+  }
+  .rk-hero {
+    margin-top: 30px;
+  }
+}
+/* Phones: everything fits on the screen (three tabs on one line, compact tiles). */
+@media (max-width: 600px) {
+  .home-tabs button {
+    white-space: nowrap;
+    padding: 9px 2px;
+    font-size: 13.5px;
+  }
+  /* Only the space below the tabs: the space above matches the other tabs, so they don't move. */
+  .rk .home-tabs {
+    margin-bottom: 12px;
+  }
+  .rk-me {
+    padding: 5px 12px 5px 8px;
+  }
+  .rk-me-rating b {
+    font-size: 24px;
+  }
+  .rk-friend .btn,
+  .rk-join .btn {
+    padding: 7px 10px;
+  }
+  .rk .rk-join input {
+    padding: 6px 10px;
+  }
+  .rk-tier {
+    margin: 7px 0 3px;
+  }
+  .rk-grid {
+    gap: 6px;
+  }
+  .rk-tile {
+    gap: 1px;
+    padding: 4px 3px 3px;
+  }
+  .rk-tile .face {
+    width: 32px;
+    height: 32px;
+  }
+  .rk-tile-who b {
+    font-size: 12.5px;
+  }
+  .rk-tile.boss {
+    padding: 4px 12px 4px 7px;
+  }
+  .rk-tile.boss .rk-tile-who b {
+    font-size: 14.5px;
+  }
+}
+/* Taller phones (the Home Screen app): bigger tiles to fill the screen. */
+@media (max-width: 600px) and (min-height: 760px) {
+  .rk-tier {
+    margin: 13px 0 6px;
+  }
+  .rk-tile {
+    gap: 4px;
+    padding: 9px 3px 8px;
+  }
+  .rk-tile .face {
+    width: 44px;
+    height: 44px;
+  }
+  .rk-tile.boss .face {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* Profile menu: your name, then the account. */
+.stock-market-account-panel input {
+  width: 100%;
+  padding: 8px 10px;
+}
+.stock-market-account-panel small {
+  font-size: 12px;
+}
+.stock-market-account-heading {
+  margin-top: 6px;
+}
+/* Lobby, not yet seated: who you'll join as, then the Join button. */
+.setup .stock-home-room-form {
+  margin-top: 0;
+}
+.setup .stock-lobby-join {
+  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.stock-lobby-join p {
+  margin: 0;
+  font-size: 13.5px;
 }

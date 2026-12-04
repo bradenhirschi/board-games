@@ -322,3 +322,89 @@ describe("reusing a room after its game", () => {
     await assertFails(room("stranger").update({ ...ownLobby("stranger", zed), version: 0 }));
   });
 });
+
+describe("ranked", () => {
+  const now = () => firebase.firestore.FieldValue.serverTimestamp();
+  const rating = (over: Record<string, unknown> = {}) => ({
+    rating: 1016,
+    games: 1,
+    wins: 1,
+    losses: 0,
+    bots: { rose: { w: 1, l: 0 } },
+    pending: null,
+    lastFriendGame: null,
+    updatedAt: now(),
+    ...over,
+  });
+
+  it("lets players read anyone's rating but write only their own", async () => {
+    await assertSucceeds(db("amy").doc("stockMarketRatings/amy").set(rating()));
+    await assertSucceeds(db("host").doc("stockMarketRatings/amy").get());
+    await assertFails(db("host").doc("stockMarketRatings/amy").set(rating()));
+    await assertFails(env.unauthenticatedContext().firestore().doc("stockMarketRatings/amy").get());
+  });
+  it("keeps ratings to their known fields, with the server's time", async () => {
+    const mine = db("amy").doc("stockMarketRatings/amy");
+    await assertFails(mine.set(rating({ email: "amy@example.com" })));
+    await assertFails(mine.set(rating({ rating: "1016" })));
+    await assertFails(mine.set(rating({ games: 1.5 })));
+    await assertFails(mine.set(rating({ updatedAt: new Date() })));
+  });
+
+  const record = (over: Record<string, unknown> = {}) => ({
+    mode: "ranked-bot",
+    result: "won",
+    target: 1_000_000,
+    turns: 90,
+    winner: "Amy",
+    players: [
+      { name: "Amy", uid: null, bot: null, worth: 1_004_000, me: true },
+      { name: "Pete", uid: null, bot: "pete", worth: 212_000, me: false },
+    ],
+    rating: { before: 1000, after: 1003 },
+    room: null,
+    startedAt: now(),
+    endedAt: now(),
+    ...over,
+  });
+
+  it("lets players read anyone's game history but write only their own", async () => {
+    const game = "stockMarketHistory/amy/games/abc123";
+    await assertSucceeds(db("amy").doc(game).set(record()));
+    await assertSucceeds(db("amy").doc(game).update({ result: "abandoned" }));
+    await assertSucceeds(db("host").doc(game).get());
+    await assertSucceeds(db("host").collection("stockMarketHistory/amy/games").get());
+    await assertFails(db("host").doc(game).set(record()));
+    await assertFails(db("host").doc("stockMarketHistory/host/games/abc123").delete());
+    await assertFails(db("amy").doc(game).delete());
+    await assertFails(env.unauthenticatedContext().firestore().doc(game).get());
+  });
+
+  it("keeps history records to their known fields", async () => {
+    const game = db("amy").doc("stockMarketHistory/amy/games/abc124");
+    await assertFails(game.set(record({ email: "amy@example.com" })));
+    await assertFails(game.set(record({ mode: "practice" })));
+    await assertFails(game.set(record({ result: "draw" })));
+    await assertFails(game.set(record({ players: "Amy, Pete" })));
+    await assertSucceeds(game.set(record({ mode: "online", room: "FAM", rating: null, startedAt: null })));
+  });
+
+  it("lets a host open a ranked room, and only the host change it in the lobby", async () => {
+    const create = (code: string, ranked: unknown) =>
+      db("host").doc(`stockMarketRooms/${code}`).set(lobby({ code, ranked }));
+    await assertSucceeds(create("RK7Q2", true));
+    await assertFails(create("RK8Q2", "yes"));
+    await seed(lobby({ ranked: true, memberUids: ["host", "amy"] }));
+    await assertFails(room("amy").update({ ranked: false }));
+    await assertFails(room("amy").update({ rankedRatings: { host: 900, amy: 2000 } }));
+    await assertSucceeds(
+      room("host").update({ status: "playing", version: 1, rankedRatings: { host: 1000, amy: 1000 } }),
+    );
+  });
+  it("never lets the ranked flag or the starting ratings change mid-game", async () => {
+    await seed(playing({ ranked: true, rankedRatings: { host: 1000, amy: 1000 } }));
+    await assertFails(room("amy").update({ version: 6, ranked: false }));
+    await assertFails(room("amy").update({ version: 6, rankedRatings: { host: 1000, amy: 1400 } }));
+    await assertSucceeds(room("amy").update({ version: 6, stateJson: "{}" }));
+  });
+});

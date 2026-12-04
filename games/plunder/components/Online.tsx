@@ -139,7 +139,6 @@ function Lobby({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joinName, setJoinName] = useState(name);
   const [copied, setCopied] = useState(false);
   const isHost = room.hostUid === uid;
   const seated = room.memberUids.includes(uid);
@@ -230,20 +229,15 @@ function Lobby({
 
       {!seated && (
         <form
-          className="pl-join"
+          className="pl-lobby-join"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => joinRoom(room.code, uid, joinName.trim() || "Captain"));
+            run(() => joinRoom(room.code, uid, name.trim() || "Captain"));
           }}
         >
-          <input
-            className="pl-input"
-            value={joinName}
-            maxLength={14}
-            placeholder="Your name"
-            aria-label="Your name"
-            onChange={(e) => setJoinName(e.target.value)}
-          />
+          <p className="pl-muted">
+            Joining as <b>{name.trim() || "Captain"}</b>. Change your name in the profile menu (top right).
+          </p>
           <button className="pl-btn pl-btn-main" disabled={busy || room.seats.length >= MAX_PLAYERS}>
             {room.seats.length >= MAX_PLAYERS ? "Room is full" : "Join game"}
           </button>

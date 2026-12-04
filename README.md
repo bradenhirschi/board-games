@@ -62,6 +62,34 @@ plan with no game server:
   the app deployment so presence and custom codes work.
 - The Firebase web config lives in `shared/firebase.ts` (public values).
 
+**Ranked** (the home screen's Ranked tab): one-on-one games with fixed settings, first to $1,000,000,
+everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000; a win always gains at least
+1 point and a loss always costs at least 1, even when the ratings are far apart).
+
+- **Against a computer player:** pick one of ten bots, grouped Boardroom (the Chairman alone), Hard, Medium
+  and Easy (`games/stock-market/lib/ranked.ts`, played by `lib/rankedBots.ts`). The game runs on the device
+  and autosaves in its own slot. It counts as a loss as soon as it starts and turns into a win if you win
+  it, so leaving a game you're losing doesn't save your rating. Who moves first is a coin toss.
+- **Against a friend:** **Invite a friend** opens a ranked room under a random six-letter code; share the
+  link or the code (**Enter a code** joins one). Two seats, no bots, no settings. The host's Start saves both
+  ratings in the room (`rankedRatings`), and once the game is won each player's device settles its own
+  rating from them (once per game). Leaving before the end counts for neither player.
+- **Ratings** live in `stockMarketRatings/{uid}`: rating, games, wins, losses, a record against each bot, and
+  the bot game in progress. Anyone signed in can read them; only their owner writes them. They belong to
+  the account, so a guest keeps theirs on that device until they link it to Google.
+- **The bots' ratings** were measured by having them play each other (see `ranked.ts` for how), not set by
+  hand.
+
+**Game history** (for a history screen to come): every game's outcome is saved for each player who played
+it, at `stockMarketHistory/{uid}/games/{id}` (`games/stock-market/lib/history.ts`): mode (ranked against a
+bot, ranked against a friend, online, or on this device), result (won, lost, or for a ranked bot game also
+playing or abandoned), everyone's name, account or bot and final net worth, the winner, target, turns, the
+rating before and after (ranked), the room code (online), and when it ended (and started, for ranked bot
+games). Each device writes only its own player's records: ranked games in the same transaction as the
+rating, online games once won (the id is the room code and version, so a reload doesn't save it twice),
+and games on this device only when one person played against bots (with several people at one device
+there's no knowing which is the account's owner). Anyone signed in can read them; nobody can delete them.
+
 **Simultaneous turns** (a lobby setting, online only): everyone plays each round at once, privately
 (`games/stock-market/lib/simultaneous.ts`, `components/SimulGame.tsx`).
 
@@ -216,6 +244,9 @@ in its own folder; the only shared code is the account (Firebase sign-in), so on
 | `games/stock-market/lib/board.ts` | Every square on the track: company, dividend, market move and arrow direction. Also movement rules |
 | `games/stock-market/lib/engine.ts` | All game rules: state, turn phases and actions |
 | `games/stock-market/lib/bot.ts`, `games/stock-market/lib/hardBot.ts` | Computer players: Easy and Normal, and Hard (works out each roll's odds before it rolls) |
+| `games/stock-market/lib/ranked.ts`, `lib/rankedBots.ts`, `lib/ratings.ts` | Ranked mode: the ten ranked computer players (names, groups, measured ratings) and Elo stakes; how each bot plays; players' ratings in Firestore |
+| `games/stock-market/lib/history.ts` | Game history: each player's record of every game, in Firestore |
+| `games/stock-market/components/Ranked.tsx`, `BotFace.tsx` | The home screen's Ranked tab, ranked games against a bot, and the bots' portraits |
 | `games/stock-market/lib/online.ts`, `games/stock-market/lib/rooms.ts` | Online play: resolving moves, rooms in Firestore |
 | `games/stock-market/components/` | Board, price tracker, dice, the game screen, and the online lobby/game (`OnlineRoom.tsx`) |
 | `app/(plunder)/plunder/`, `games/plunder/` | Plunder, a pirate game in progress, served at `/plunder` (`/plunder/tiles` shows each tile) |
@@ -241,17 +272,21 @@ The board redraws from that data.
 4. Use `shared/firebase.ts` for sign-in; give online rooms their own Firestore collection and rules.
 5. Lay out its home screens like every other game's (Stock Market's is the standard; Plunder follows it), in the
    game's own components and styles:
-   - **Home:** one card. Header: the title and a line about the game on the left, the account menu (a profile
-     picture opening "Signed in as … / Playing as guest" and Sign in with Google / Sign out) on the right. Then
+   - **Home:** one card. Header: the title and a line about the game on the left, the profile menu (a profile
+     picture opening "Your name", where players set and change their name at any time, then "Account": "Signed
+     in as … / Playing as guest" and Sign in with Google / Sign out) on the right. No other screen asks for your
+     name. Then
      **Online | On this device** tabs (Online first, remembered per device).
-   - **Online tab:** "Your name", then "Room code" with **Join** (any code of 3+ letters and numbers: a new code
+   - **Online tab:** "Room code" with **Join** (any code of 3+ letters and numbers: a new code
      opens a room and you host it, an existing one joins it; hint "Pick a code to open a room, or enter the code
      your friends are using."), then "N online now" (a presence collection like `stockMarketPresence`).
    - **On this device tab:** a "Game in progress · names" row with **Continue** when there's a saved game, then
      **New local game**, which opens the setup page.
-   - **Setup page:** "Back to home", the title "New local game", a row per player (token, name, Human / Bot, ✕),
+   - **Setup page:** "Back to home", the title "New local game", a row per player (token, name, Human / Bot, ✕; the first
+     is you, under your profile name),
      "+ Add player" and "+ Add bot", the game's own settings, then a big **Start game**.
    - **Lobby:** the header, the room code, **Share invite** and **Copy link**, "Players" (token, name, BOT / HOST
-     tags, "(you)", ✕ for the host), a name field and **Join game** for someone who arrived by link, then for the
+     tags, "(you)", ✕ for the host), "Joining as <name>. Change your name in the profile
+     menu (top right)." and **Join game** for someone who arrived by link, then for the
      host "+ Add bot", the settings and **Start game** (others see "Waiting for the host to start…"), then "Leave
      room" and "Back to menu".

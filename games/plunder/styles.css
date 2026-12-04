@@ -2521,10 +2521,24 @@ body {
     padding-bottom: 40px;
   }
 
-  /* Centred on the page (auto margins never push the top out of reach, unlike centring). */
+  /* Centred across the page at a fixed height, so the tabs don't move between tabs. */
   .pl-home {
-    margin: auto;
+    margin: 0 auto auto;
     padding: 26px 28px 28px;
   }
 }
 
+/* Profile menu: your name, then the account. */
+.pl-account-panel small {
+  font-size: 12px;
+}
+/* Lobby, not yet seated: who you'll join as, then the Join button. */
+.pl-lobby-join {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pl-lobby-join p {
+  margin: 0;
+  font-size: 13.5px;
+}

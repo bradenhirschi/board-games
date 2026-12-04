@@ -34,7 +34,22 @@ export const BOT_THINK_MS = [1000, 1900] as const;
 const rollDie = () => 1 + Math.floor(Math.random() * 6);
 
 /** Pass-and-play on one device: the rules run here, bots included, and the game autosaves. */
-export default function LocalGame({ initial, onQuit }: { initial: GameState; onQuit: () => void }) {
+export default function LocalGame({
+  initial,
+  onQuit,
+  saveKey = SAVE_KEY,
+  onGameOver,
+  resultNote,
+}: {
+  initial: GameState;
+  onQuit: () => void;
+  /** Where the game autosaves (ranked games keep their own slot). */
+  saveKey?: string;
+  /** Called once the game is won. */
+  onGameOver?: (state: GameState) => void;
+  /** Shown beside "… wins!" (a ranked game's rating change). */
+  resultNote?: ReactNode;
+}) {
   const [state, dispatch] = useReducer(reducer, initial);
   const [rolling, setRolling] = useState<[number, number] | null>(null);
   const rollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -46,11 +61,22 @@ export default function LocalGame({ initial, onQuit }: { initial: GameState; onQ
   // Save after every change so a refresh doesn't lose the game.
   useEffect(() => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      localStorage.setItem(saveKey, JSON.stringify(state));
     } catch {
       /* storage unavailable */
     }
-  }, [state]);
+  }, [state, saveKey]);
+
+  const over = ph.t === "gameOver";
+  const gameOver = useRef(onGameOver);
+  useEffect(() => {
+    gameOver.current = onGameOver;
+  });
+  useEffect(() => {
+    if (over) gameOver.current?.(state);
+    // Only when the game ends, not on every later render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
 
   // Walk the token one square at a time.
   useEffect(() => {
@@ -107,6 +133,7 @@ export default function LocalGame({ initial, onQuit }: { initial: GameState; onQ
       dispatch={dispatch}
       roll={roll}
       onQuit={onQuit}
+      resultNote={resultNote}
     />
   );
 }
@@ -162,6 +189,8 @@ export interface GameViewProps {
   statusNote?: string;
   /** Simultaneous turns: the stage's heading, timer and waiting state (see `SimulGame`). */
   simul?: SimulPanel;
+  /** Shown beside "… wins!" (a ranked game's rating change). */
+  resultNote?: ReactNode;
 }
 
 export interface SimulPanel {
@@ -215,6 +244,7 @@ export function GameView({
   waitingNote,
   statusNote,
   simul,
+  resultNote,
 }: GameViewProps) {
   const [pickingStart, setPickingStart] = useState(false);
   /** Phones: the slide-up sheet showing the full ticker ("log") or one player's details. */
@@ -324,7 +354,7 @@ export function GameView({
           kickable={kickable}
           onKick={onKick}
         />
-        <div className="m-players" role="list">
+        <div className={`m-players${state.players.length === 2 ? " m-players-one" : ""}`} role="list">
           {state.players
             .filter((p) => p.id !== viewer.id)
             .map((p) => (
@@ -414,8 +444,11 @@ export function GameView({
 
         {winner ? (
           <section className="turn turn-over">
-            <div className="turn-label">
-              🏆 <b style={{ color: winner.color }}>{winner.name}</b> wins!
+            <div className="turn-over-head">
+              <div className="turn-label">
+                🏆 <b style={{ color: winner.color }}>{winner.name}</b> wins!
+              </div>
+              {resultNote}
             </div>
             <ol className="standings">
               {ranked.map((p) => (

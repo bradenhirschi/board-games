@@ -19,6 +19,7 @@ import { resolve } from "@/games/stock-market/lib/online";
 import { playDice } from "@/games/stock-market/lib/sound";
 import { GameView, STEP_MS } from "./Game";
 import { Notice, useRemoved } from "./RoomNotice";
+import { describeGame, recordGame } from "@/games/stock-market/lib/history";
 
 /**
  * An online game with "Simultaneous turns" on: everyone plays each round at once, privately.
@@ -62,6 +63,18 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
   const seated = mySeat >= 0;
   const key = stageKey(state);
   const mine = sim && seated ? sim.turns[mySeat] : null;
+
+  // Once the game is won, it goes in this player's history (once: the key is the room and version).
+  const recordKey = over && seated ? `${known.code}-${known.version}` : null;
+  const recorded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!recordKey || recorded.current === recordKey) return;
+    recorded.current = recordKey;
+    const game = { state, seat: mySeat, uids: room.seats.map((s) => s.uid), room: known.code };
+    recordGame(uid, recordKey, describeGame(game, "online")).catch((e: Error) =>
+      console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
+    );
+  }, [recordKey, state, mySeat, room.seats, known.code, uid]);
 
   // The clock, in server time, so every device runs the same timer.
   const [now, setNow] = useState(() => serverNow());
