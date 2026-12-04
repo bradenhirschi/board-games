@@ -1483,9 +1483,13 @@ button.link {
   min-height: 100vh;
   min-height: 100dvh;
 }
+/* Home cards start at the same height whatever the tab holds, so the tabs never move. */
+.setup {
+  place-items: start center;
+  padding-top: max(16px, 5vh);
+}
 @media (max-width: 600px) {
   .setup {
-    place-items: start center;
     padding: 12px;
   }
 }
@@ -3579,8 +3583,8 @@ button.link {
 .players-picked {
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }/* Ranked: the home tab (your rating, the friend buttons, the opponents in groups), a bot's page,
-   the one-on-one lobby and the rating change at the end. Phones show the list or a bot's page;
-   wide screens show both side by side. */
+   the one-on-one lobby and the rating change at the end. The list and a bot's page take turns in
+   the same card as the other tabs. */
 /* Your rating, full width. */
 .rk-me {
   display: grid;
@@ -3946,40 +3950,15 @@ button.link {
 .rk-view-bot .rk-pane-side {
   display: block;
 }
+/* Big screens: the same card as the other tabs (so the tabs stay put), with bigger tiles. */
 @media (min-width: 900px) {
-  .setup-card.rk {
-    width: min(980px, 100%);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 32px;
-  }
-  .rk .rk-pane-list,
-  .rk.rk-view-bot .rk-pane-list {
-    display: block;
-  }
-  .rk .rk-pane-side {
-    display: block;
-    border-left: 1px solid var(--rule);
-    padding-left: 32px;
-  }
-  .rk .rk-detail > .rk-back {
-    display: none;
-  }
-  .rk-tile.on {
-    border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
-    background: var(--highlight);
-  }
-  .rk-tile.boss.on {
-    background: linear-gradient(90deg, rgb(217 180 74 / 0.24), rgb(217 180 74 / 0.08));
-  }
   .rk-tile:not(.boss) {
-    padding: 12px 8px 10px;
-    gap: 5px;
+    padding: 10px 8px 8px;
+    gap: 4px;
   }
   .rk-tile:not(.boss) .face {
-    width: 52px;
-    height: 52px;
+    width: 46px;
+    height: 46px;
   }
   .rk-tile .rk-tile-who b {
     font-size: 14px;
@@ -3995,8 +3974,9 @@ button.link {
     padding: 9px 2px;
     font-size: 13.5px;
   }
+  /* Only the space below the tabs: the space above matches the other tabs, so they don't move. */
   .rk .home-tabs {
-    margin: 14px 0 12px;
+    margin-bottom: 12px;
   }
   .rk-me {
     padding: 5px 12px 5px 8px;

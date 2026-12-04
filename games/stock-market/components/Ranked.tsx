@@ -289,13 +289,8 @@ export function RankedHome({
       onPlay(game);
     });
 
-  // Big screens show a bot's page beside the list all the time: start on the one closest to you.
   const you = rating?.rating ?? null;
-  const nearest =
-    you === null
-      ? "rose"
-      : RANKED_BOTS.reduce((a, b) => (Math.abs(b.rating - you) < Math.abs(a.rating - you) ? b : a)).id;
-  const selected = view.t === "bot" ? view.id : nearest;
+  const selected = view.t === "bot" ? view.id : null;
   const record = rating
     ? rating.games === 0
       ? "No ranked games yet"
@@ -389,18 +384,20 @@ export function RankedHome({
             );
           })}
         </div>
-        <div className="rk-pane-side">
-          <Detail
-            bot={botById(selected)}
-            rating={rating}
-            failed={failed}
-            busy={busy}
-            error={view.t === "bot" ? error : null}
-            onPlay={() => void play(botById(selected))}
-            onContinue={saved?.rankedBot === selected ? () => onPlay(saved) : undefined}
-            onBack={() => setView({ t: "list" })}
-          />
-        </div>
+        {selected && (
+          <div className="rk-pane-side">
+            <Detail
+              bot={botById(selected)}
+              rating={rating}
+              failed={failed}
+              busy={busy}
+              error={error}
+              onPlay={() => void play(botById(selected))}
+              onContinue={saved?.rankedBot === selected ? () => onPlay(saved) : undefined}
+              onBack={() => setView({ t: "list" })}
+            />
+          </div>
+        )}
       </div>
     </main>
   );

@@ -2521,9 +2521,9 @@ body {
     padding-bottom: 40px;
   }
 
-  /* Centred on the page (auto margins never push the top out of reach, unlike centring). */
+  /* Centred across the page at a fixed height, so the tabs don't move between tabs. */
   .pl-home {
-    margin: auto;
+    margin: 0 auto auto;
     padding: 26px 28px 28px;
   }
 }
