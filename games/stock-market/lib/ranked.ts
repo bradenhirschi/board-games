@@ -5,7 +5,8 @@
  *
  * The bots' ratings are measured, not set: every pair played 150 games at the ranked settings
  * (taking turns to go first), and a Bradley-Terry fit of all the results, shifted so Paperboy Pete
- * is 800, gives each bot's rating. Re-measure them whenever a bot's play changes.
+ * is 800 and rounded to the nearest 10, gives each bot's rating. Each group is the next few bots by
+ * rating. Re-measure them whenever a bot's play changes.
  */
 
 export type RankedBotId = "pete" | "dottie" | "gus" | "hank" | "ned" | "rose" | "della" | "vera" | "tess" | "chairman";
@@ -42,10 +43,10 @@ export const START_RATING = 1000;
 /** How far one game moves a rating. */
 export const ELO_K = 32;
 
-/** Points won for a win and lost for a loss against an opponent rated `them`. */
+/** Points won for a win and lost for a loss against an opponent rated `them`: at least 1 either way. */
 export function ratingStakes(me: number, them: number): { win: number; lose: number } {
   const expected = 1 / (1 + 10 ** ((them - me) / 400));
-  return { win: Math.round(ELO_K * (1 - expected)), lose: Math.round(ELO_K * expected) };
+  return { win: Math.max(1, Math.round(ELO_K * (1 - expected))), lose: Math.max(1, Math.round(ELO_K * expected)) };
 }
 
 // Strongest first.
@@ -55,7 +56,7 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "boss",
     name: "The Chairman",
     short: "the Chairman",
-    rating: 1450,
+    rating: 1930,
     quote: "I've already seen how this ends.",
     style: "Thinks three rolls ahead",
     habits: [
@@ -69,9 +70,9 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "hard",
     name: "Ticker Tess",
     short: "Tess",
-    rating: 1400,
+    rating: 1890,
     quote: "Don't mind me. I'm just watching your numbers.",
-    style: "Thinks two rolls ahead, and watches the score",
+    style: "Thinks two rolls ahead",
     habits: [
       "Works out where the next two rolls could take her",
       "Buys only as much as is worth the risk",
@@ -83,7 +84,7 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "hard",
     name: "Dr. Vera Lund",
     short: "Dr. Lund",
-    rating: 1350,
+    rating: 1760,
     quote: "Let me check the odds first.",
     style: "Works out every roll before she rolls",
     habits: [
@@ -97,7 +98,7 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "hard",
     name: "Della the Diver",
     short: "Della",
-    rating: 1275,
+    rating: 1670,
     quote: "All in. Every single time.",
     style: "All in, but never caught short",
     habits: [
@@ -111,7 +112,7 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "medium",
     name: "Grandma Rose",
     short: "Rose",
-    rating: 1200,
+    rating: 1520,
     quote: "Never touch the rainy-day fund, dear.",
     style: "Buys low, sells early, keeps a cushion",
     habits: [
@@ -121,25 +122,11 @@ export const RANKED_BOTS: RankedBot[] = [
     ],
   },
   {
-    id: "ned",
-    tier: "medium",
-    name: "Nervous Ned",
-    short: "Ned",
-    rating: 1150,
-    quote: "SELL ALL is right there! Sell, sell!",
-    style: "Panics whenever SELL ALL is near",
-    habits: [
-      "Sells everything in a stock if this roll could land him on its SELL ALL",
-      "Keeps a big pile of cash, just in case",
-      "Sells once a stock is well up the board",
-    ],
-  },
-  {
     id: "hank",
     tier: "medium",
     name: "Officer Hank",
     short: "Hank",
-    rating: 1100,
+    rating: 1360,
     quote: "Buy and hold. By the book.",
     style: "Buys everything, sells nothing",
     habits: [
@@ -150,10 +137,10 @@ export const RANKED_BOTS: RankedBot[] = [
   },
   {
     id: "gus",
-    tier: "easy",
+    tier: "medium",
     name: "Prospector Gus",
     short: "Gus",
-    rating: 1000,
+    rating: 1340,
     quote: "Hold out for the big strike.",
     style: "Sells only at the very top",
     habits: [
@@ -167,7 +154,7 @@ export const RANKED_BOTS: RankedBot[] = [
     tier: "easy",
     name: "Aunt Dottie",
     short: "Dottie",
-    rating: 900,
+    rating: 1260,
     quote: "Ooh, I do like that colour.",
     style: "Buys what she likes the look of",
     habits: [
@@ -177,13 +164,27 @@ export const RANKED_BOTS: RankedBot[] = [
     ],
   },
   {
+    id: "ned",
+    tier: "easy",
+    name: "Nervous Ned",
+    short: "Ned",
+    rating: 1160,
+    quote: "SELL ALL is right there! Sell, sell!",
+    style: "Panics whenever SELL ALL is near",
+    habits: [
+      "Sells everything in a stock if this roll could land him on its SELL ALL",
+      "Keeps a big pile of cash, just in case",
+      "Sells once a stock is well up the board",
+    ],
+  },
+  {
     id: "pete",
     tier: "easy",
     name: "Paperboy Pete",
     short: "Pete",
     rating: 800,
     quote: "Meetings are boring!",
-    style: "Hardly ever goes to a shareholders' meeting",
+    style: "Skips most shareholders' meetings",
     habits: [
       "Buys whatever he lands on",
       "Walks past most shareholders' meetings",

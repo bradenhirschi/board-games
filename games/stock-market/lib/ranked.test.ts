@@ -11,6 +11,11 @@ describe("ranked", () => {
     expect(ratingStakes(1240, 1186)).toEqual({ win: 14, lose: 18 });
   });
 
+  it("always puts at least a point on the game, however far apart the ratings", () => {
+    expect(ratingStakes(1000, 1930)).toEqual({ win: ELO_K, lose: 1 });
+    expect(ratingStakes(1930, 1000)).toEqual({ win: 1, lose: ELO_K });
+  });
+
   it("lists the bots strongest first, each in a group, with the Chairman alone at the top", () => {
     const ratings = RANKED_BOTS.map((b) => b.rating);
     expect(ratings).toEqual([...ratings].sort((a, b) => b - a));

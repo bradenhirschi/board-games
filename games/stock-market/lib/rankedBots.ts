@@ -23,9 +23,9 @@ import { STOCK_ORDER, lowestPrice, priceAt, pricePosition, type StockId } from "
  * - Ticker Tess thinks like Vera, two rolls ahead, and plays for growth: she sizes her buys, picks her
  *   START square, and takes big risks only when her opponent is about to win.
  * - The Chairman thinks like Tess, three rolls ahead.
- * Measured (1 v 1 at the ranked settings): Tess beats Vera about 2 games in 3, and the Chairman beats
- * Tess about 58 in 100. Modelling the opponent's move of the market between rolls (`watchesRival`)
- * made the Chairman weaker, so neither uses it.
+ * In the round robin that set the ratings (ranked.ts), Tess beat Vera 63 games in 100 and the Chairman
+ * beat Tess 58 in 100. Modelling the opponent's move of the market between rolls (`watchesRival`) made
+ * the Chairman weaker, so neither uses it. Ned's panic selling makes him the weakest after Pete.
  */
 
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
