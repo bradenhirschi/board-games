@@ -73,7 +73,9 @@ everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000
 - **Against a friend:** **Invite a friend** opens a ranked room under a random six-letter code; share the
   link or the code (**Enter a code** joins one). Two seats, no bots, no settings. The host's Start saves both
   ratings in the room (`rankedRatings`), and once the game is won each player's device settles its own
-  rating from them (once per game). Leaving before the end counts for neither player.
+  rating from them (once per game). Leaving before the end counts for neither player. Someone who left
+  an unfinished ranked room (lobby or game) gets back to it from their rating card on the Ranked tab
+  ("Continue vs …" or "Back to room …", found with `findRankedRoom` in `rooms.ts`).
 - **Ratings** live in `stockMarketRatings/{uid}`: rating, games, wins, losses, a record against each bot, and
   the bot game in progress. Anyone signed in can read them; only their owner writes them. They belong to
   the account, so a guest keeps theirs on that device until they link it to Google.

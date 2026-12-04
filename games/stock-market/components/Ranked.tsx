@@ -20,7 +20,15 @@ import {
   type Rating,
   type RatingChange,
 } from "../lib/ratings";
-import { RoomError, isRoomCode, joinRoom, normalizeCode, openRankedRoom } from "../lib/rooms";
+import {
+  RoomError,
+  findRankedRoom,
+  isRoomCode,
+  joinRoom,
+  normalizeCode,
+  openRankedRoom,
+  type Room,
+} from "../lib/rooms";
 import { authErrorMessage, ensureUser } from "@/shared/firebase";
 
 /*
@@ -250,6 +258,20 @@ export function RankedHome({
     setSaved(loadRankedGame());
   }, []);
 
+  // An unfinished ranked game against a friend, to get back into (its code is random, so hard to remember).
+  const [friendRoom, setFriendRoom] = useState<Room | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    findRankedRoom(uid)
+      .then((r) => live && setFriendRoom(r))
+      .catch((e: Error) => console.warn(`[stock-market] couldn't look for a ranked room: ${e.message}`));
+    return () => {
+      live = false;
+    };
+  }, [uid]);
+  const friend = friendRoom?.seats.find((s) => s.uid !== uid)?.name;
+
   const run = async (task: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -311,7 +333,13 @@ export function RankedHome({
             </span>
             <span className="rk-me-who">
               <b>{player}</b>
-              {saved ? (
+              {friendRoom ? (
+                <button type="button" className="link rk-continue" onClick={() => onOpenRoom(friendRoom.code)}>
+                  {friendRoom.status === "playing" && friend
+                    ? `Continue vs ${friend} ›`
+                    : `Back to room ${friendRoom.code} ›`}
+                </button>
+              ) : saved ? (
                 <button type="button" className="link rk-continue" onClick={() => onPlay(saved)}>
                   Continue vs {botById(saved.rankedBot!).short} ›
                 </button>

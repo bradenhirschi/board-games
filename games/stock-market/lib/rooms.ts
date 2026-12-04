@@ -2,12 +2,16 @@
 
 import {
   Timestamp,
+  collection,
   doc,
+  getDocs,
   onSnapshot,
+  query,
   runTransaction,
   serverTimestamp,
   type DocumentData,
   type Transaction,
+  where,
 } from "firebase/firestore";
 import {
   BOT_LEVELS,
@@ -280,6 +284,18 @@ export async function openRankedRoom(uid: string, name: string): Promise<string>
     });
     if (opened) return code;
   }
+}
+
+/**
+ * This player's unfinished ranked room against a friend (still in the lobby, or being played), the most
+ * recently saved if there are several, so they can get back to it after leaving: its code is random.
+ */
+export async function findRankedRoom(uid: string): Promise<Room | null> {
+  const snap = await getDocs(query(collection(firebase().db, ROOMS), where("memberUids", "array-contains", uid)));
+  const rooms = snap.docs
+    .map((d) => parseRoom(d.data()))
+    .filter((r) => r.ranked && !r.over && r.seats.some((s) => s.uid === uid));
+  return rooms.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null;
 }
 
 /** Change lobby settings and seats (host), or leave the lobby (anyone). */
