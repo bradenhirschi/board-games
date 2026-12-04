@@ -20,6 +20,8 @@ import { playDice } from "@/games/stock-market/lib/sound";
 import { GameView, STEP_MS } from "./Game";
 import { Notice, useRemoved } from "./RoomNotice";
 import { describeGame, recordGame } from "@/games/stock-market/lib/history";
+import { settleFriendGame, type RatingChange } from "@/games/stock-market/lib/ratings";
+import { RatingResult } from "./Ranked";
 
 /**
  * An online game with "Simultaneous turns" on: everyone plays each round at once, privately.
@@ -64,17 +66,30 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
   const key = stageKey(state);
   const mine = sim && seated ? sim.turns[mySeat] : null;
 
-  // Once the game is won, it goes in this player's history (once: the key is the room and version).
+  // Once the game is won, settle it for this player (once: the key is the room and version): it goes in
+  // their history, and a ranked game also settles their rating from the ratings saved when it started.
+  const [rankedChange, setRankedChange] = useState<RatingChange | null | undefined>(undefined);
   const recordKey = over && seated ? `${known.code}-${known.version}` : null;
   const recorded = useRef<string | null>(null);
   useEffect(() => {
     if (!recordKey || recorded.current === recordKey) return;
-    recorded.current = recordKey;
     const game = { state, seat: mySeat, uids: room.seats.map((s) => s.uid), room: known.code };
-    recordGame(uid, recordKey, describeGame(game, "online")).catch((e: Error) =>
-      console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
-    );
-  }, [recordKey, state, mySeat, room.seats, known.code, uid]);
+    if (!room.ranked) {
+      recorded.current = recordKey;
+      recordGame(uid, recordKey, describeGame(game, "online")).catch((e: Error) =>
+        console.warn(`[stock-market] couldn't save the game to your history: ${e.message}`),
+      );
+      return;
+    }
+    const ratings = known.rankedRatings;
+    const them = room.seats[1 - mySeat]?.uid;
+    if (!ratings || !them || ratings[uid] === undefined || ratings[them] === undefined) return;
+    recorded.current = recordKey;
+    settleFriendGame(uid, recordKey, ratings[uid], ratings[them], game).then(setRankedChange, (e: Error) => {
+      console.warn(`[stock-market] couldn't save the ranked result: ${e.message}`);
+      setRankedChange(null);
+    });
+  }, [recordKey, state, mySeat, room.seats, room.ranked, known.code, known.rankedRatings, uid]);
 
   // The clock, in server time, so every device runs the same timer.
   const [now, setNow] = useState(() => serverNow());
@@ -254,8 +269,9 @@ export default function SimulGame({ room, uid, onQuit }: { room: Room; uid: stri
         roll={roll}
         onQuit={onQuit}
         onPlayAgain={seated ? () => void again() : undefined}
+        resultNote={room.ranked && seated && over ? <RatingResult change={rankedChange} /> : null}
         kickable={
-          isHost && !over
+          isHost && !room.ranked && !over
             ? display.players.filter((p) => room.seats[p.id]?.uid && room.seats[p.id].uid !== uid)
             : undefined
         }

@@ -107,7 +107,7 @@ rules, how online play works, and the file map; read it first.
   bot; Tess and the Chairman look two and three rolls ahead and play for growth). `lib/ratings.ts`:
   `stockMarketRatings/{uid}`, owner-written; a bot game counts as a loss until won (`pending`), a friend
   game is settled by each device from the room's `rankedRatings`. Ranked friend rooms have `ranked: true`
-  (two seats, fixed settings, no kicking). `components/BotFace.tsx`: the bots' SVG portraits.
+  (two seats, fixed settings with simultaneous turns, no kicking). `components/BotFace.tsx`: the bots' SVG portraits.
 - `lib/history.ts`: game history for a future history screen (README "Game history"): a record per player
   per game at `stockMarketHistory/{uid}/games/{id}`, owner-written, for ranked (same transaction as the
   rating), online (once won, id `CODE-version`) and one-person local games. Records can't be rebuilt, so
