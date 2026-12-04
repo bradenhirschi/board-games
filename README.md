@@ -63,8 +63,8 @@ plan with no game server:
 - The Firebase web config lives in `shared/firebase.ts` (public values).
 
 **Ranked** (the home screen's Ranked tab): one-on-one games with fixed settings, first to $1,000,000,
-everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000, and every game is worth
-at least a point either way).
+everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000; a win always gains at least
+1 point and a loss always costs at least 1, even when the ratings are far apart).
 
 - **Against a computer player:** pick one of ten bots, grouped Boardroom (the Chairman alone), Hard, Medium
   and Easy (`games/stock-market/lib/ranked.ts`, played by `lib/rankedBots.ts`). The game runs on the device
