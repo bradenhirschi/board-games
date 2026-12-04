@@ -322,3 +322,51 @@ describe("reusing a room after its game", () => {
     await assertFails(room("stranger").update({ ...ownLobby("stranger", zed), version: 0 }));
   });
 });
+
+describe("ranked", () => {
+  const now = () => firebase.firestore.FieldValue.serverTimestamp();
+  const rating = (over: Record<string, unknown> = {}) => ({
+    rating: 1016,
+    games: 1,
+    wins: 1,
+    losses: 0,
+    bots: { rose: { w: 1, l: 0 } },
+    pending: null,
+    lastFriendGame: null,
+    updatedAt: now(),
+    ...over,
+  });
+
+  it("lets players read anyone's rating but write only their own", async () => {
+    await assertSucceeds(db("amy").doc("stockMarketRatings/amy").set(rating()));
+    await assertSucceeds(db("host").doc("stockMarketRatings/amy").get());
+    await assertFails(db("host").doc("stockMarketRatings/amy").set(rating()));
+    await assertFails(env.unauthenticatedContext().firestore().doc("stockMarketRatings/amy").get());
+  });
+  it("keeps ratings to their known fields, with the server's time", async () => {
+    const mine = db("amy").doc("stockMarketRatings/amy");
+    await assertFails(mine.set(rating({ email: "amy@example.com" })));
+    await assertFails(mine.set(rating({ rating: "1016" })));
+    await assertFails(mine.set(rating({ games: 1.5 })));
+    await assertFails(mine.set(rating({ updatedAt: new Date() })));
+  });
+
+  it("lets a host open a ranked room, and only the host change it in the lobby", async () => {
+    const create = (code: string, ranked: unknown) =>
+      db("host").doc(`stockMarketRooms/${code}`).set(lobby({ code, ranked }));
+    await assertSucceeds(create("RK7Q2", true));
+    await assertFails(create("RK8Q2", "yes"));
+    await seed(lobby({ ranked: true, memberUids: ["host", "amy"] }));
+    await assertFails(room("amy").update({ ranked: false }));
+    await assertFails(room("amy").update({ rankedRatings: { host: 900, amy: 2000 } }));
+    await assertSucceeds(
+      room("host").update({ status: "playing", version: 1, rankedRatings: { host: 1000, amy: 1000 } }),
+    );
+  });
+  it("never lets the ranked flag or the starting ratings change mid-game", async () => {
+    await seed(playing({ ranked: true, rankedRatings: { host: 1000, amy: 1000 } }));
+    await assertFails(room("amy").update({ version: 6, ranked: false }));
+    await assertFails(room("amy").update({ version: 6, rankedRatings: { host: 1000, amy: 1400 } }));
+    await assertSucceeds(room("amy").update({ version: 6, stateJson: "{}" }));
+  });
+});

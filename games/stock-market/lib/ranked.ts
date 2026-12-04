@@ -1,9 +1,11 @@
 /*
- * Ranked mode (in progress; the screen at /stock-market/ranked is a preview with sample data).
- * Ranked games are one on one, first to $1,000,000, everyone starting with $1,000. Players pick
- * their opponent: one of the computer players below, or a friend they invite with a room code.
- * Ratings use Elo. The bots' ratings are placeholders until each bot is built and they've played
- * each other enough to measure them.
+ * Ranked mode: one-on-one games, first to $1,000,000, everyone starting with $1,000. Players pick
+ * their opponent: one of the computer players below (played by `rankedBots.ts`), or a friend they
+ * invite with a room code. Ratings use Elo.
+ *
+ * The bots' ratings are measured, not set: every pair played 150 games at the ranked settings
+ * (taking turns to go first), and a Bradley-Terry fit of all the results, shifted so Paperboy Pete
+ * is 800, gives each bot's rating. Re-measure them whenever a bot's play changes.
  */
 
 export type RankedBotId = "pete" | "dottie" | "gus" | "hank" | "ned" | "rose" | "della" | "vera" | "tess" | "chairman";
@@ -55,11 +57,11 @@ export const RANKED_BOTS: RankedBot[] = [
     short: "the Chairman",
     rating: 1450,
     quote: "I've already seen how this ends.",
-    style: "Plays out hundreds of futures",
+    style: "Thinks three rolls ahead",
     habits: [
-      "Plays every option out to the end, hundreds of times, before choosing",
-      "Knows exactly how far ahead or behind you are, and how much risk that calls for",
-      "The best we can build",
+      "Works out where the next three rolls could take him before every choice",
+      "Buys only as much as is worth the risk, and picks the best START square",
+      "Plays it safe, unless you're about to win",
     ],
   },
   {
@@ -69,11 +71,11 @@ export const RANKED_BOTS: RankedBot[] = [
     short: "Tess",
     rating: 1400,
     quote: "Don't mind me. I'm just watching your numbers.",
-    style: "Plays the odds, and plays you",
+    style: "Thinks two rolls ahead, and watches the score",
     habits: [
-      "Works out every roll's odds, like Dr. Lund",
-      "Takes big risks when you're close to winning",
-      "Plays it safe when she's ahead",
+      "Works out where the next two rolls could take her",
+      "Buys only as much as is worth the risk",
+      "Takes big risks when you're close to winning, and plays it safe otherwise",
     ],
   },
   {
@@ -85,7 +87,7 @@ export const RANKED_BOTS: RankedBot[] = [
     quote: "Let me check the odds first.",
     style: "Works out every roll before she rolls",
     habits: [
-      "Before each roll, checks where every total could land her",
+      "Before each roll, works out where every total could land her",
       "Sells just enough to pay a broker fee she might land on",
       "Skips a meeting that would walk her onto a SELL ALL",
     ],
@@ -100,8 +102,8 @@ export const RANKED_BOTS: RankedBot[] = [
     style: "All in, but never caught short",
     habits: [
       "Spends all her cash on whatever she lands on",
-      "Raises cash before a roll that could hit a broker fee",
-      "Doesn't think much further ahead than that",
+      "Goes into every shareholders' meeting",
+      "Sells just enough before a roll that could cost her a fee, and thinks no further ahead",
     ],
   },
   {
@@ -127,9 +129,9 @@ export const RANKED_BOTS: RankedBot[] = [
     quote: "SELL ALL is right there! Sell, sell!",
     style: "Panics whenever SELL ALL is near",
     habits: [
-      "Sells everything in a stock if its SELL ALL is in reach",
+      "Sells everything in a stock if this roll could land him on its SELL ALL",
       "Keeps a big pile of cash, just in case",
-      "Rarely holds a stock long enough to see a meeting",
+      "Sells once a stock is well up the board",
     ],
   },
   {
@@ -139,10 +141,10 @@ export const RANKED_BOTS: RankedBot[] = [
     short: "Hank",
     rating: 1100,
     quote: "Buy and hold. By the book.",
-    style: "Buys everything, never sells",
+    style: "Buys everything, sells nothing",
     habits: [
       "Buys as much as he can of whatever he lands on",
-      "Never sells, not even to pay a fee",
+      "Never sells unless a fee makes him",
       "Goes into every meeting he can",
     ],
   },
@@ -169,7 +171,7 @@ export const RANKED_BOTS: RankedBot[] = [
     quote: "Ooh, I do like that colour.",
     style: "Buys what she likes the look of",
     habits: [
-      "Picks stocks by how pretty the square is",
+      "Only buys Alcoa, Maytag and Woolworth: she likes the colours",
       "Goes into a meeting only when she remembers to",
       "Keeps most of her money in her purse",
     ],
@@ -181,7 +183,11 @@ export const RANKED_BOTS: RankedBot[] = [
     short: "Pete",
     rating: 800,
     quote: "Meetings are boring!",
-    style: "Never goes to a shareholders' meeting",
-    habits: ["Buys whatever he lands on", "Walks straight past every shareholders' meeting", "Never sells"],
+    style: "Hardly ever goes to a shareholders' meeting",
+    habits: [
+      "Buys whatever he lands on",
+      "Walks past most shareholders' meetings",
+      "Never sells unless a fee makes him",
+    ],
   },
 ];

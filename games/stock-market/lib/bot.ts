@@ -10,6 +10,7 @@ import {
   type GameState,
 } from "./engine";
 import { hardBotMove } from "./hardBot";
+import { rankedBotMove } from "./rankedBots";
 import { STOCK_ORDER, lowestPrice, pricePosition } from "./stocks";
 
 /** What a computer player wants to do next. `roll` is handled by the UI so the dice animate. */
@@ -55,6 +56,7 @@ const STYLES: Record<Exclude<BotLevel, "hard">, Style> = {
 };
 
 export function botMove(state: GameState): BotMove | null {
+  if (state.rankedBot) return rankedBotMove(state, state.rankedBot);
   const level = state.botLevel ?? "normal";
   if (level === "hard") return hardBotMove(state);
   const ph = state.phase;

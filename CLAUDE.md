@@ -99,12 +99,15 @@ rules, how online play works, and the file map; read it first.
   `lib/hardBot.ts`: it values shares above cash (meetings multiply them), then before each roll scores
   where each dice total would land it and sells only what that says (mostly just enough to pay a
   reachable broker fee); it beats `normal` about 7 games in 10 heads-up.
-- Ranked mode (in progress): `lib/ranked.ts` (the ten ranked bots strongest first, grouped Boardroom
-  (the Chairman alone), Hard, Medium, Easy; placeholder ratings; Elo K = 32), `components/BotFace.tsx`
-  (their SVG portraits), `components/Ranked.tsx` at `/stock-market/ranked`: a PREVIEW the owner approved
-  the look of, with sample data and unwired buttons, not linked from the home screen. Planned: ranked
-  games are 1 v 1, first to $1,000,000, everyone starting with $1,000; pick a bot or invite a friend
-  by room code/link; the bots' personalities still need building and their ratings measuring.
+- Ranked mode (README "Ranked"): the home screen's Ranked tab (`components/Ranked.tsx`), 1 v 1, first to
+  $1,000,000, everyone starting with $1,000, Elo K = 32, new players 1000. `lib/ranked.ts`: the ten bots
+  strongest first, grouped Boardroom (the Chairman alone), Hard, Medium, Easy, with ratings measured by
+  round robin (anchored so Paperboy Pete is 800; re-measure if a bot changes). `lib/rankedBots.ts`: how
+  each plays (`GameState.rankedBot`); the top three use `hardBot.ts`'s `Thinking` (Vera is the plain hard
+  bot; Tess and the Chairman look two and three rolls ahead and play for growth). `lib/ratings.ts`:
+  `stockMarketRatings/{uid}`, owner-written; a bot game counts as a loss until won (`pending`), a friend
+  game is settled by each device from the room's `rankedRatings`. Ranked friend rooms have `ranked: true`
+  (two seats, fixed settings, no kicking). `components/BotFace.tsx`: the bots' SVG portraits.
 - `lib/online.ts`, `lib/rooms.ts`, `components/OnlineRoom.tsx`: online rooms in Firestore
   (`stockMarketRooms/{code}`), moves saved in transactions and replayed with animation on every
   phone. No server code (Firebase free tier, no Cloud Functions).

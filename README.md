@@ -62,6 +62,23 @@ plan with no game server:
   the app deployment so presence and custom codes work.
 - The Firebase web config lives in `shared/firebase.ts` (public values).
 
+**Ranked** (the home screen's Ranked tab): one-on-one games with fixed settings, first to $1,000,000,
+everyone starting with $1,000, rated with Elo (K = 32, new players start at 1000).
+
+- **Against a computer player:** pick one of ten bots, grouped Boardroom (the Chairman alone), Hard, Medium
+  and Easy (`games/stock-market/lib/ranked.ts`, played by `lib/rankedBots.ts`). The game runs on the device
+  and autosaves in its own slot. It counts as a loss as soon as it starts and turns into a win if you win
+  it, so leaving a game you're losing doesn't save your rating. Who moves first is a coin toss.
+- **Against a friend:** **Invite a friend** opens a ranked room under a random six-letter code; share the
+  link or the code (**Enter a code** joins one). Two seats, no bots, no settings. The host's Start saves both
+  ratings in the room (`rankedRatings`), and once the game is won each player's device settles its own
+  rating from them (once per game). Leaving before the end counts for neither player.
+- **Ratings** live in `stockMarketRatings/{uid}`: rating, games, wins, losses, a record against each bot, and
+  the bot game in progress. Anyone signed in can read them; only their owner writes them. They belong to
+  the account, so a guest keeps theirs on that device until they link it to Google.
+- **The bots' ratings** were measured by having them play each other (see `ranked.ts` for how), not set by
+  hand.
+
 **Simultaneous turns** (a lobby setting, online only): everyone plays each round at once, privately
 (`games/stock-market/lib/simultaneous.ts`, `components/SimulGame.tsx`).
 
@@ -216,7 +233,8 @@ in its own folder; the only shared code is the account (Firebase sign-in), so on
 | `games/stock-market/lib/board.ts` | Every square on the track: company, dividend, market move and arrow direction. Also movement rules |
 | `games/stock-market/lib/engine.ts` | All game rules: state, turn phases and actions |
 | `games/stock-market/lib/bot.ts`, `games/stock-market/lib/hardBot.ts` | Computer players: Easy and Normal, and Hard (works out each roll's odds before it rolls) |
-| `games/stock-market/lib/ranked.ts`, `games/stock-market/components/Ranked.tsx`, `BotFace.tsx` | Ranked mode, in progress: the ten ranked computer players (names, groups, ratings, faces) and Elo stakes. The screen at `/stock-market/ranked` is a preview with sample data, not linked from the home screen yet |
+| `games/stock-market/lib/ranked.ts`, `lib/rankedBots.ts`, `lib/ratings.ts` | Ranked mode: the ten ranked computer players (names, groups, measured ratings) and Elo stakes; how each bot plays; players' ratings in Firestore |
+| `games/stock-market/components/Ranked.tsx`, `BotFace.tsx` | The home screen's Ranked tab, ranked games against a bot, and the bots' portraits |
 | `games/stock-market/lib/online.ts`, `games/stock-market/lib/rooms.ts` | Online play: resolving moves, rooms in Firestore |
 | `games/stock-market/components/` | Board, price tracker, dice, the game screen, and the online lobby/game (`OnlineRoom.tsx`) |
 | `app/(plunder)/plunder/`, `games/plunder/` | Plunder, a pirate game in progress, served at `/plunder` (`/plunder/tiles` shows each tile) |

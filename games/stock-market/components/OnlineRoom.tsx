@@ -30,6 +30,9 @@ import { BOT_THINK_MS, GameView, STEP_MS, animateRoll } from "./Game";
 import GameSettingsFields from "./GameSettingsFields";
 import { Notice, useRemoved } from "./RoomNotice";
 import SimulGame from "./SimulGame";
+import { RatingResult, useRating } from "./Ranked";
+import { RANKED_TARGET, ratingStakes } from "@/games/stock-market/lib/ranked";
+import { settleFriendGame, type RatingChange } from "@/games/stock-market/lib/ratings";
 import { restartConnection } from "@/shared/firebase";
 
 /** Pause between replayed decisions (buying, ending a turn…) so they don't blur together. */
@@ -158,6 +161,17 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
   const isHost = room.hostUid === uid;
   const seated = room.memberUids.includes(uid);
   const link = typeof window === "undefined" ? "" : `${window.location.origin}/stock-market?room=${room.code}`;
+  // Ranked: one on one, fixed settings, and each player's rating beside their name.
+  const ranked = room.ranked;
+  const maxSeats = ranked ? 2 : MAX_PLAYERS;
+  const ratingA = useRating(ranked ? (room.seats[0]?.uid ?? undefined) : undefined);
+  const ratingB = useRating(ranked ? (room.seats[1]?.uid ?? undefined) : undefined);
+  const seatRatings = [ratingA?.rating, ratingB?.rating];
+  const mySeat = room.seats.findIndex((s) => s.uid === uid);
+  const stakes =
+    ranked && mySeat >= 0 && seatRatings[0] !== undefined && seatRatings[1] !== undefined
+      ? ratingStakes(seatRatings[mySeat]!, seatRatings[1 - mySeat]!)
+      : null;
 
   const run = async (task: () => Promise<void>, setPending = setBusy) => {
     setPending(true);
@@ -183,7 +197,9 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
     try {
       await navigator.share({
         title: "Stock Market",
-        text: `Join my Stock Market game (room ${room.code})`,
+        text: ranked
+          ? `Play me in a ranked game of Stock Market (room ${room.code})`
+          : `Join my Stock Market game (room ${room.code})`,
         url: link,
       });
     } catch (e) {
@@ -198,6 +214,12 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
     <main className="setup">
       <div className="setup-card">
         {header}
+        {ranked && (
+          <>
+            <h2 className="rk-invite-title">Ranked 1 v 1</h2>
+            <p className="muted rk-rules">First to ${fmt(RANKED_TARGET)} · everyone starts with $1,000</p>
+          </>
+        )}
         <div className="room-code">
           <span className="muted small">Room code</span>
           <b>{room.code}</b>
@@ -226,6 +248,7 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
                 {s.uid === room.hostUid && <span className="tag">HOST</span>}
                 {s.uid === uid && <span className="muted small"> (you)</span>}
               </span>
+              {ranked && <span className="rk-rating">{seatRatings[i] ?? "…"}</span>}
               {isHost && s.uid !== uid && (
                 <button
                   className="link small"
@@ -238,7 +261,18 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
               )}
             </li>
           ))}
+          {ranked && room.seats.length < 2 && (
+            <li className="rk-empty-seat">
+              <span className="token token-static rk-empty-token">?</span>
+              <span className="lobby-name muted">Waiting for your friend to join…</span>
+            </li>
+          )}
         </ul>
+        {stakes && (
+          <p className="rk-stakes">
+            Win <b className="up">+{stakes.win}</b> · Lose <b className="down">−{stakes.lose}</b>
+          </p>
+        )}
 
         {!seated && (
           <form
@@ -254,13 +288,21 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
               onChange={(e) => setJoinName(e.target.value)}
               aria-label="Your name"
             />
-            <button className="btn btn-primary" disabled={busy || room.seats.length >= MAX_PLAYERS}>
-              {room.seats.length >= MAX_PLAYERS ? "Room is full" : "Join game"}
+            <button className="btn btn-primary" disabled={busy || room.seats.length >= maxSeats}>
+              {room.seats.length >= maxSeats ? "Room is full" : ranked ? "Join ranked game" : "Join game"}
             </button>
           </form>
         )}
 
-        {isHost ? (
+        {isHost && ranked ? (
+          <button
+            className="btn btn-primary btn-big stock-lobby-start"
+            disabled={busy || room.seats.length < 2}
+            onClick={() => run(() => startGame(room.code))}
+          >
+            {room.seats.length < 2 ? "Waiting for your friend…" : "Start ranked game"}
+          </button>
+        ) : isHost ? (
           <>
             {room.seats.length < MAX_PLAYERS && (
               <button
@@ -295,12 +337,17 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
             </button>
           </>
         ) : (
-          seated && (
+          seated &&
+          (ranked ? (
+            <p className="muted">
+              Waiting for {room.seats.find((s) => s.uid === room.hostUid)?.name ?? "the host"} to start…
+            </p>
+          ) : (
             <p className="muted">
               First to <b>${fmt(room.target)}</b>
-            {room.simultaneous ? ", simultaneous turns" : ""}. Waiting for the host to start…
+              {room.simultaneous ? ", simultaneous turns" : ""}. Waiting for the host to start…
             </p>
-          )
+          ))
         )}
 
         {error && <p className="hint bad">{error}</p>}
@@ -453,6 +500,25 @@ function OnlineGame({ room, uid, onQuit }: { room: Room; uid: string; onQuit: ()
   const caughtUp = !animating && shownV === known.version;
   const authoritative = known.state!;
   const mySeat = room.seats.findIndex((s) => s.uid === uid);
+
+  // Ranked: once the saved game is won, settle this player's rating (once per game: the key is
+  // the room and the version the winning move was saved as), from the ratings saved at the start.
+  const [rankedChange, setRankedChange] = useState<RatingChange | null | undefined>(undefined);
+  const settleKey =
+    room.ranked && mySeat >= 0 && authoritative.phase.t === "gameOver" ? `${room.code}:${known.version}` : null;
+  const settled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!settleKey || settled.current === settleKey || authoritative.phase.t !== "gameOver") return;
+    const ratings = known.rankedRatings;
+    const them = room.seats[1 - mySeat]?.uid;
+    if (!ratings || !them || ratings[uid] === undefined || ratings[them] === undefined) return;
+    settled.current = settleKey;
+    const won = authoritative.phase.winnerId === mySeat;
+    settleFriendGame(uid, settleKey, won, ratings[uid], ratings[them]).then(setRankedChange, (e: Error) => {
+      console.warn(`[stock-market] couldn't save the ranked result: ${e.message}`);
+      setRankedChange(null);
+    });
+  }, [settleKey, authoritative, known.rankedRatings, room.seats, mySeat, uid]);
   // Based on what the board shows, so the panel doesn't flicker to "waiting" while your
   // own move is saving and replaying.
   const choosing = display.phase.t === "chooseCareers";
@@ -551,6 +617,8 @@ function OnlineGame({ room, uid, onQuit }: { room: Room; uid: string; onQuit: ()
   if (removed)
     return <Notice title={`Room ${room.code}`} text="The host removed you from this game." onQuit={onQuit} />;
 
+  const shownOver = display.phase.t === "gameOver";
+
   const viewer: Player =
     mySeat >= 0 ? display.players[mySeat] : (display.players.find((p) => !p.isBot) ?? display.players[display.current]);
   return (
@@ -565,8 +633,9 @@ function OnlineGame({ room, uid, onQuit }: { room: Room; uid: string; onQuit: ()
         roll={roll}
         onQuit={onQuit}
         onPlayAgain={mySeat >= 0 ? () => void again() : undefined}
+        resultNote={room.ranked && mySeat >= 0 && shownOver ? <RatingResult change={rankedChange} /> : null}
         kickable={
-          isHost && display.phase.t !== "gameOver"
+          isHost && !room.ranked && display.phase.t !== "gameOver"
             ? display.players.filter((p) => room.seats[p.id]?.uid && room.seats[p.id].uid !== uid)
             : undefined
         }

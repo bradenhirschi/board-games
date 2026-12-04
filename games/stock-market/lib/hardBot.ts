@@ -16,6 +16,7 @@ import {
   BROKER_FEE_PER_SHARE,
   START_FEE,
   mustGoToMarket,
+  netWorth,
   totalShares,
   type GameState,
   type Holdings,
@@ -32,7 +33,36 @@ import { STOCKS, STOCK_ORDER, lowestPrice, moveMarket, priceAt, type StockId } f
  *   what that says is worth selling, usually just enough to pay a broker fee it might land on;
  * - at a meeting entrance it compares going in with walking past, and picks the better landing.
  * In simulated two-player games it beats the normal bot about 7 times in 10.
+ *
+ * The same thinking, configured by `Thinking`, also plays the strongest ranked bots: they score
+ * outcomes for growth rather than average worth, size their purchases against the next roll, pick
+ * their START square, and (the Chairman) look a second roll ahead.
  */
+
+export interface Thinking {
+  /** How the bot scores a wallet worth `worth` (to it) after a landing. */
+  score: (worth: number) => number;
+  /** The score of going broke, given what the wallet was worth before the roll. */
+  brokeScore: (before: number) => number;
+  /** Rolls to look ahead: 1 scores where this roll lands; each more plays out its next roll from there. */
+  depth: number;
+  /** Choose the START square (else one at random). */
+  pickStart: boolean;
+  /** Weigh how many shares to buy against the next roll (else all it can afford). */
+  sizeBuys: boolean;
+  /** Count the opponent's move of the market between its rolls (else assume the market stays put). */
+  watchesRival: boolean;
+}
+
+/** The plain hard bot (Dr. Vera Lund in ranked). */
+export const HARD: Thinking = {
+  score: (worth) => worth,
+  brokeScore: (before) => BROKE * before,
+  depth: 1,
+  pickStart: false,
+  sizeBuys: false,
+  watchesRival: false,
+};
 
 /**
  * How much more than its price a share is worth to the bot, from how often its meeting can be
@@ -60,7 +90,8 @@ const AVERAGE_PRICE = Object.fromEntries(
   STOCK_ORDER.map((id) => [id, STOCKS[id].ladder.reduce((a, b) => a + b, 0) / STOCKS[id].ladder.length]),
 ) as Record<StockId, number>;
 
-const chance = (total: number) => (6 - Math.abs(total - 7)) / 36;
+/** The chance of throwing `total` with two dice. */
+export const chance = (total: number) => (6 - Math.abs(total - 7)) / 36;
 
 interface Wallet {
   cash: number;
@@ -68,7 +99,7 @@ interface Wallet {
 }
 
 /** What one share is worth to the bot at this market level. */
-function shareValue(id: StockId, market: number): number {
+export function shareValue(id: StockId, market: number): number {
   const price = priceAt(id, market);
   return (price + REVERSION * (AVERAGE_PRICE[id] - price)) * (1 + PREMIUM[id]);
 }
@@ -97,16 +128,26 @@ function payFee(w: Wallet, fee: number, market: number): boolean {
   return true;
 }
 
-/** What the wallet is worth to the bot after landing on `pos`: splits, fees, SELL ALL, the market move and the chance to buy. */
-function landingValue(start: Wallet, startMarket: number, pos: Pos): number {
+/** Where the market goes when a player lands on `pos`. */
+function marketAfter(market: number, pos: Pos): number {
+  if (pos.kind === "lane") return market;
+  const sq = TRACK[pos.index];
+  return sq.kind === "start" ? market : moveMarket(market, sq.move);
+}
+
+/**
+ * The wallet after landing on `pos`: splits, fees, SELL ALL and dividends, and the market there.
+ * `bargain` is what buying all it can afford there would add to its worth. Null: it goes broke.
+ */
+function land(start: Wallet, startMarket: number, pos: Pos): { w: Wallet; market: number; bargain: number } | null {
   const w: Wallet = { cash: start.cash, shares: { ...start.shares } };
   if (pos.kind === "lane") {
     const id = entranceStock(LANES[pos.lane].entries[pos.from]);
     if (id) w.shares[id] *= 1 + laneSplit(pos.lane, pos.from, pos.p);
-    return worth(w, startMarket);
+    return { w, market: startMarket, bargain: 0 };
   }
   const sq = TRACK[pos.index];
-  const market = sq.kind === "start" ? startMarket : moveMarket(startMarket, sq.move);
+  const market = marketAfter(startMarket, pos);
   let fee = 0;
   let bargain = 0;
   switch (sq.kind) {
@@ -129,8 +170,34 @@ function landingValue(start: Wallet, startMarket: number, pos: Pos): number {
       break;
     }
   }
-  if (!payFee(w, fee, market)) return BROKE * worth(start, startMarket);
-  return worth(w, market) + bargain;
+  if (!payFee(w, fee, market)) return null;
+  return { w, market, bargain };
+}
+
+/** The bot's score for landing on `pos` (and, at depth 2, the rolls that follow). */
+function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context): number {
+  const after = land(start, startMarket, pos);
+  if (!after) return ctx.think.brokeScore(worth(start, startMarket));
+  if (ctx.depth <= 1) return ctx.think.score(worth(after.w, after.market) + after.bargain);
+  // Deeper: buy what it would buy here, let the opponent move the market (if it watches), then roll again.
+  const w = after.w;
+  if (pos.kind === "track") {
+    const sq = TRACK[pos.index];
+    if (sq.kind === "stock" && shareValue(sq.stock, after.market) > priceAt(sq.stock, after.market)) {
+      const price = priceAt(sq.stock, after.market);
+      const qty = sq.limitOne ? Math.min(1, Math.floor(w.cash / price)) : Math.floor(w.cash / price);
+      w.cash -= qty * price;
+      w.shares[sq.stock] += qty;
+    }
+  }
+  return nextRollValue(w, after.market, pos, { ...ctx, depth: ctx.depth - 1 });
+}
+
+interface Context {
+  think: Thinking;
+  depth: number;
+  /** Where the opponent stands (for depth 2 and sized buys), or null if they're not on the board. */
+  rival: Pos | null;
 }
 
 /**
@@ -146,6 +213,7 @@ function bestWalk(
   dir: Dir,
   leftLane: number | null,
   skipAt: number | null,
+  ctx: Context,
 ): number {
   for (; steps > 0; steps--) {
     if (pos.kind === "track") {
@@ -154,8 +222,8 @@ function bestWalk(
       if (entry && stock && w.shares[stock] > 0 && entry.lane !== leftLane && skipAt !== pos.index) {
         const inside: Pos = { kind: "lane", lane: entry.lane, from: entry.from, p: 0 };
         return Math.max(
-          bestWalk(w, market, inside, steps - 1, dir, null, null),
-          bestWalk(w, market, pos, steps, dir, null, pos.index),
+          bestWalk(w, market, inside, steps - 1, dir, null, null, ctx),
+          bestWalk(w, market, pos, steps, dir, null, pos.index, ctx),
         );
       }
       pos = { kind: "track", index: step(pos.index, dir) };
@@ -168,15 +236,44 @@ function bestWalk(
     }
     skipAt = null;
   }
-  return landingValue(w, market, pos);
+  return landingValue(w, market, pos, ctx);
+}
+
+/** Where `steps` more steps take a player who walks past every meeting entrance (or is already inside). */
+export function plainWalk(pos: Pos, steps: number, dir: Dir): Pos {
+  for (; steps > 0; steps--) {
+    if (pos.kind === "track") pos = { kind: "track", index: step(pos.index, dir) };
+    else if (pos.p < LANE_LENGTH - 1) pos = { ...pos, p: pos.p + 1 };
+    else {
+      dir = exitDirection(pos.lane, pos.from);
+      pos = { kind: "track", index: LANES[pos.lane].entries[1 - pos.from] };
+    }
+  }
+  return pos;
+}
+
+/** The opponent's next roll: where the market could be after it, with the chance of each. */
+function rivalMarkets(market: number, rival: Pos | null): [number, number][] {
+  if (!rival) return [[market, 1]];
+  const out: [number, number][] = [];
+  for (let t = 2; t <= 12; t++) {
+    const dir: Dir = rival.kind === "track" ? directionFor(rival.index, t) : "cw";
+    out.push([marketAfter(market, plainWalk(rival, t, dir)), chance(t)]);
+  }
+  return out;
+}
+
+/** The value of the bot's next roll from `pos`, after the opponent has moved the market. */
+function nextRollValue(w: Wallet, market: number, pos: Pos, ctx: Context): number {
+  return rivalMarkets(market, ctx.rival).reduce((v, [m, c]) => v + c * rollValue(w, m, pos, ctx), 0);
 }
 
 /** Expected value to the bot of rolling from `pos` with this wallet. */
-function rollValue(w: Wallet, market: number, pos: Pos): number {
+function rollValue(w: Wallet, market: number, pos: Pos, ctx: Context): number {
   let total = 0;
   for (let t = 2; t <= 12; t++) {
     const dir: Dir = pos.kind === "track" ? directionFor(pos.index, t) : "cw";
-    total += chance(t) * bestWalk(w, market, pos, t, dir, null, null);
+    total += chance(t) * bestWalk(w, market, pos, t, dir, null, null, ctx);
   }
   return total;
 }
@@ -186,9 +283,9 @@ function rollValue(w: Wallet, market: number, pos: Pos): number {
  * tries selling it all, or just enough to pay a broker fee or START fee (each share sold also lowers
  * the broker fee). One sale per call; the next call sees the new cash.
  */
-function bestSale(p: Player, market: number): { stock: StockId; qty: number } | null {
+function bestSale(p: Player, market: number, ctx: Context): { stock: StockId; qty: number } | null {
   const pos = p.pos!;
-  let best = rollValue(p, market, pos) + 0.01;
+  let best = rollValue(p, market, pos, ctx) + 0.01;
   let choice: { stock: StockId; qty: number } | null = null;
   const fee = BROKER_FEE_PER_SHARE * totalShares(p);
   for (const id of STOCK_ORDER) {
@@ -197,7 +294,7 @@ function bestSale(p: Player, market: number): { stock: StockId; qty: number } | 
     const price = priceAt(id, market);
     const cover = [Math.ceil((fee - p.cash) / (price + BROKER_FEE_PER_SHARE)), Math.ceil((START_FEE - p.cash) / price)];
     for (const qty of new Set([held, ...cover.filter((q) => q > 0 && q < held)])) {
-      const v = rollValue({ cash: p.cash + qty * price, shares: { ...p.shares, [id]: held - qty } }, market, pos);
+      const v = rollValue({ cash: p.cash + qty * price, shares: { ...p.shares, [id]: held - qty } }, market, pos, ctx);
       if (v > best) {
         best = v;
         choice = { stock: id, qty };
@@ -207,36 +304,77 @@ function bestSale(p: Player, market: number): { stock: StockId; qty: number } | 
   return choice;
 }
 
-export function hardBotMove(state: GameState): BotMove | null {
+/** How many shares to buy: all it can afford, or (sizing buys) the amount that scores best over the next roll. */
+function buyQty(p: Player, market: number, stock: StockId, price: number, max: number, ctx: Context): number {
+  if (!ctx.think.sizeBuys || max <= 1) return max;
+  let best = -Infinity;
+  let choice = max;
+  for (const qty of new Set([max, Math.floor((max * 3) / 4), Math.floor(max / 2), Math.floor(max / 4), 0])) {
+    const w: Wallet = { cash: p.cash - qty * price, shares: { ...p.shares, [stock]: p.shares[stock] + qty } };
+    const v = nextRollValue(w, market, p.pos!, { ...ctx, depth: 1 });
+    if (v > best + 1e-9) {
+      best = v;
+      choice = qty;
+    }
+  }
+  return choice;
+}
+
+/** The START square whose first roll scores best for this wallet. */
+function bestStart(p: Player, market: number, ctx: Context): number {
+  let best = -Infinity;
+  let choice = START_SQUARES[0];
+  for (const index of START_SQUARES) {
+    const v = rollValue(p, market, { kind: "track", index }, { ...ctx, depth: 1 });
+    if (v > best) {
+      best = v;
+      choice = index;
+    }
+  }
+  return choice;
+}
+
+export function hardBotMove(state: GameState, think: Thinking = HARD): BotMove | null {
   const ph = state.phase;
   const p = state.players[state.current];
   const market = state.market;
+  const rival = think.watchesRival
+    ? (state.players.find((q) => q.id !== p.id && q.status === "market")?.pos ?? null)
+    : null;
+  const ctx: Context = { think, depth: think.depth, rival };
 
   switch (ph.t) {
     case "preRoll": {
       if (p.status === "work") {
         if (mustGoToMarket(p))
-          return { type: "goToMarket", start: START_SQUARES[Math.floor(Math.random() * START_SQUARES.length)] };
+          return {
+            type: "goToMarket",
+            start: think.pickStart
+              ? bestStart(p, market, ctx)
+              : START_SQUARES[Math.floor(Math.random() * START_SQUARES.length)],
+          };
         // Doctor and Deep Sea Diver pay the most per throw on average.
         if (p.career === null) return { type: "setCareer", career: Math.random() < 0.5 ? 2 : 3 };
         return { type: "rollDice" };
       }
       if (!p.pos) return null;
-      const sale = bestSale(p, market);
+      const sale = bestSale(p, market, ctx);
       return sale ? { type: "sell", ...sale } : { type: "rollDice" };
     }
     case "detour": {
       const entry = laneAtEntrance(ph.at);
       if (!entry || !p.pos) return { type: "detour", enter: true };
       const inside: Pos = { kind: "lane", lane: entry.lane, from: entry.from, p: 0 };
-      const enter = bestWalk(p, market, inside, ph.remaining - 1, ph.dir, null, null);
-      const skip = bestWalk(p, market, p.pos, ph.remaining, ph.dir, null, ph.at);
+      const enter = bestWalk(p, market, inside, ph.remaining - 1, ph.dir, null, null, ctx);
+      const skip = bestWalk(p, market, p.pos, ph.remaining, ph.dir, null, ph.at, ctx);
       return { type: "detour", enter: enter >= skip };
     }
     case "afterRoll": {
       const offer = ph.buy;
-      if (!offer || offer.max === 0 || shareValue(offer.stock, market) <= offer.price) return { type: "endTurn" };
-      return { type: "buy", qty: offer.max };
+      if (!offer || offer.bought > 0 || offer.max === 0 || shareValue(offer.stock, market) <= offer.price)
+        return { type: "endTurn" };
+      const qty = buyQty(p, market, offer.stock, offer.price, offer.max, ctx);
+      return qty > 0 ? { type: "buy", qty } : { type: "endTurn" };
     }
     case "raiseCash": {
       const order = sellOrder(p.shares, market);
@@ -252,4 +390,11 @@ export function hardBotMove(state: GameState): BotMove | null {
     default:
       return null;
   }
+}
+
+/** Net worth at board prices of the player and of their richest opponent (for race-aware scoring). */
+export function standings(state: GameState): { me: number; rival: number } {
+  const p = state.players[state.current];
+  const rival = Math.max(0, ...state.players.filter((q) => q.id !== p.id).map((q) => netWorth(q, state.market)));
+  return { me: netWorth(p, state.market), rival };
 }

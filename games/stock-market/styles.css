@@ -2313,7 +2313,8 @@ button.link {
 /* Home screen: Online / On this device tabs. */
 .home-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin: 18px 0 16px;
   padding: 3px;
   border: var(--border);
@@ -3561,33 +3562,25 @@ button.link {
 }
 .players-picked {
   box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-/* Ranked (preview at /stock-market/ranked): the opponent list in groups, a bot's page, and the
-   one-on-one invite. Wide screens show the list and the page side by side. */
-
-.rk {
-  padding: 14px 14px 10px;
-}
-.rk-title {
+}/* Ranked: the home tab (your rating, the friend buttons, the opponents in groups), a bot's page,
+   the one-on-one lobby and the rating change at the end. Phones show the list or a bot's page;
+   wide screens show both side by side. */
+.rk-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
-}
-.rk-title .setup-logo {
-  font-size: 30px;
-  line-height: 1.05;
+  gap: 10px;
+  margin: -4px 0 4px;
 }
 .rk-you {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: none;
 }
 .rk-you > span:last-child {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   line-height: 1.05;
 }
 .rk-you b {
@@ -3605,13 +3598,35 @@ button.link {
   font-size: 14px;
 }
 .rk-friend {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 10px 0 0;
+  display: flex;
+  gap: 6px;
 }
-.rk-friend .btn {
+.rk-friend .btn,
+.rk-join .btn {
   padding: 7px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rk-join {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rk-join input {
+  width: 96px;
+  min-width: 0;
+  padding: 7px 8px;
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.rk-saved {
+  margin: 8px 0 0;
+  padding: 6px 6px 6px 12px;
+}
+.rk-saved .btn {
+  padding: 6px 12px;
 }
 .rk-tier {
   display: flex;
@@ -3723,8 +3738,7 @@ button.link {
 .rk-back {
   align-self: flex-start;
 }
-.rk-detail,
-.rk-invite {
+.rk-detail {
   display: flex;
   flex-direction: column;
 }
@@ -3793,39 +3807,33 @@ button.link {
   border-radius: 8px;
   font-size: 14px;
   color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.rk-record p {
+  margin: 0;
+}
+.rk-stakes-line b,
+.rk-stakes b {
+  font-family: var(--mono);
 }
 .rk-invite-title {
-  margin: 10px 0 2px;
+  margin: 14px 0 2px;
   font-family: var(--display);
   font-weight: 900;
-  font-size: 28px;
+  font-size: 26px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--ink);
 }
 .rk-rules {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 13.5px;
 }
-.rk-invite .btn-row {
-  margin: 10px 0 0;
-}
-.rk-invite .lobby-heading {
-  margin: 18px 0 8px;
-}
-.rk-seats {
-  margin-bottom: 12px;
-}
-.rk-seats li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.rk-seats .lobby-name {
-  flex: 1;
-}
-.rk-empty-seat {
-  cursor: pointer;
+.lobby-seats .rk-rating {
+  margin-left: auto;
 }
 .rk-empty-token {
   background: none !important;
@@ -3843,25 +3851,30 @@ button.link {
   text-align: center;
 }
 .rk-stakes b {
-  font-family: var(--mono);
   font-size: 16px;
 }
-.rk-stakes .up {
-  color: var(--up);
+.turn-over-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
 }
-.rk-stakes .down {
-  color: var(--down);
+.rk-result {
+  font-size: 14px;
+  white-space: nowrap;
 }
-/* Phones show one view at a time: the list, a bot's page, or the invite. */
+.rk-result b {
+  font-family: var(--mono);
+}
+/* Phones show one view at a time: the list or a bot's page. */
 .rk-pane-side {
   display: none;
 }
-.rk-view-bot .rk-pane-list,
-.rk-view-invite .rk-pane-list {
+.rk-view-bot .rk-pane-list {
   display: none;
 }
-.rk-view-bot .rk-pane-side,
-.rk-view-invite .rk-pane-side {
+.rk-view-bot .rk-pane-side {
   display: block;
 }
 .rk-row.on {
@@ -3872,15 +3885,13 @@ button.link {
 }
 @media (min-width: 900px) {
   .setup-card.rk {
-    width: min(940px, 100%);
+    width: min(980px, 100%);
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 32px;
-    padding: 26px 32px;
   }
   .rk .rk-pane-list,
-  .rk.rk-view-bot .rk-pane-list,
-  .rk.rk-view-invite .rk-pane-list {
+  .rk.rk-view-bot .rk-pane-list {
     display: block;
   }
   .rk .rk-pane-side {
@@ -3895,13 +3906,48 @@ button.link {
     background: var(--highlight);
     box-shadow: inset 3px 0 0 var(--accent);
   }
-  .rk-title .setup-logo {
-    font-size: 44px;
-  }
   .rk-hero {
     margin-top: 30px;
   }
   .rk-row {
     padding: 4px 6px;
+  }
+}
+/* Phones: the whole list fits on the screen (three tabs on one line, slimmer rows). */
+@media (max-width: 600px) {
+  .home-tabs button {
+    white-space: nowrap;
+    padding: 9px 2px;
+    font-size: 13.5px;
+  }
+  .rk .home-tabs {
+    margin: 14px 0 12px;
+  }
+  .rk-row {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 1px 6px;
+  }
+  .rk-row .face {
+    width: 30px;
+    height: 30px;
+  }
+  .rk-who {
+    line-height: 1.12;
+  }
+  .rk-who b {
+    font-size: 14.5px;
+  }
+  .rk-who span {
+    font-size: 12px;
+  }
+  .rk-rating {
+    font-size: 14px;
+  }
+  .rk-tier {
+    margin-top: 6px;
+  }
+  .rk-here {
+    height: 12px;
   }
 }
