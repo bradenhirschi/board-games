@@ -2855,6 +2855,22 @@ button.link {
     mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
   }
 }
+@media (max-width: 900px) {
+  /* Net worths are cut off like the names when they don't fit. */
+  .m-top .m-chip-text span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Against one other player, their card fills the space (nothing to scroll, so no fade). */
+  .m-top .m-players-one {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .m-top .m-players-one .m-chip:not(.m-me) {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
 
 /* Opened from the Home Screen: keep the turn panel clear of the iPhone's home bar. */
 @media (max-width: 900px) {

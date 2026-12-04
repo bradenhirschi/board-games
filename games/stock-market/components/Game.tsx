@@ -354,7 +354,7 @@ export function GameView({
           kickable={kickable}
           onKick={onKick}
         />
-        <div className="m-players" role="list">
+        <div className={`m-players${state.players.length === 2 ? " m-players-one" : ""}`} role="list">
           {state.players
             .filter((p) => p.id !== viewer.id)
             .map((p) => (
