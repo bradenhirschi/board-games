@@ -272,17 +272,21 @@ The board redraws from that data.
 4. Use `shared/firebase.ts` for sign-in; give online rooms their own Firestore collection and rules.
 5. Lay out its home screens like every other game's (Stock Market's is the standard; Plunder follows it), in the
    game's own components and styles:
-   - **Home:** one card. Header: the title and a line about the game on the left, the account menu (a profile
-     picture opening "Signed in as … / Playing as guest" and Sign in with Google / Sign out) on the right. Then
+   - **Home:** one card. Header: the title and a line about the game on the left, the profile menu (a profile
+     picture opening "Your name", where players set and change their name at any time, then "Account": "Signed
+     in as … / Playing as guest" and Sign in with Google / Sign out) on the right. No other screen asks for your
+     name. Then
      **Online | On this device** tabs (Online first, remembered per device).
-   - **Online tab:** "Your name", then "Room code" with **Join** (any code of 3+ letters and numbers: a new code
+   - **Online tab:** "Room code" with **Join** (any code of 3+ letters and numbers: a new code
      opens a room and you host it, an existing one joins it; hint "Pick a code to open a room, or enter the code
      your friends are using."), then "N online now" (a presence collection like `stockMarketPresence`).
    - **On this device tab:** a "Game in progress · names" row with **Continue** when there's a saved game, then
      **New local game**, which opens the setup page.
-   - **Setup page:** "Back to home", the title "New local game", a row per player (token, name, Human / Bot, ✕),
+   - **Setup page:** "Back to home", the title "New local game", a row per player (token, name, Human / Bot, ✕; the first
+     is you, under your profile name),
      "+ Add player" and "+ Add bot", the game's own settings, then a big **Start game**.
    - **Lobby:** the header, the room code, **Share invite** and **Copy link**, "Players" (token, name, BOT / HOST
-     tags, "(you)", ✕ for the host), a name field and **Join game** for someone who arrived by link, then for the
+     tags, "(you)", ✕ for the host), "Joining as <name>. Change your name in the profile
+     menu (top right)." and **Join game** for someone who arrived by link, then for the
      host "+ Add bot", the settings and **Start game** (others see "Waiting for the host to start…"), then "Leave
      room" and "Back to menu".

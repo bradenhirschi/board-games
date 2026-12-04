@@ -299,7 +299,7 @@ export default function Home() {
         {tabs}
 
         {tab === "online" && onlineAvailable && (
-          <OnlineStart name={name} setName={updateName} onOpenRoom={openRoom} />
+          <OnlineStart name={name} onOpenRoom={openRoom} />
         )}
 
         {tab === "local" && (
@@ -313,7 +313,16 @@ export default function Home() {
               </div>
             )}
 
-            <button type="button" className="btn btn-primary" onClick={() => setLocalSetup(true)}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                // You're the first player, under your profile name (the others type theirs).
+                if (!players[0].isBot && /^Player \d+$/.test(players[0].name) && name.trim())
+                  update(0, { name: name.trim() });
+                setLocalSetup(true);
+              }}
+            >
               New local game
             </button>
           </section>
@@ -355,15 +364,8 @@ const PRESENCE_LABELS: Record<PresenceStatus, string> = {
   playing: "In a game",
 };
 
-function OnlineStart({
-  name,
-  setName,
-  onOpenRoom,
-}: {
-  name: string;
-  setName: (name: string) => void;
-  onOpenRoom: (code: string) => void;
-}) {
+/** A room code: a new code opens a room (you host), an existing one joins it. Your name is in the profile menu. */
+function OnlineStart({ name, onOpenRoom }: { name: string; onOpenRoom: (code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -390,10 +392,6 @@ function OnlineStart({
 
   return (
     <section className="online-start">
-      <label className="stock-home-field">
-        <span className="home-label">Your name</span>
-        <input value={name} maxLength={16} placeholder="Player" autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
-      </label>
       <form
         className="stock-home-room-form"
         onSubmit={(e) => {

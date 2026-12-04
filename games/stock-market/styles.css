@@ -4053,3 +4053,28 @@ button.link {
     height: 40px;
   }
 }
+/* Profile menu: your name, then the account. */
+.stock-market-account-panel input {
+  width: 100%;
+  padding: 8px 10px;
+}
+.stock-market-account-panel small {
+  font-size: 12px;
+}
+.stock-market-account-heading {
+  margin-top: 6px;
+}
+/* Lobby, not yet seated: who you'll join as, then the Join button. */
+.setup .stock-home-room-form {
+  margin-top: 0;
+}
+.setup .stock-lobby-join {
+  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.stock-lobby-join p {
+  margin: 0;
+  font-size: 13.5px;
+}

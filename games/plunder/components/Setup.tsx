@@ -52,9 +52,18 @@ export function PlayerToken({
 }
 
 /** The "New local game" page: pass and play, with bots if you like. Laid out like every game's. */
-export default function Setup({ onStart, onBack }: { onStart: (players: PlayerSetup[]) => void; onBack: () => void }) {
+export default function Setup({
+  you,
+  onStart,
+  onBack,
+}: {
+  /** Your profile name, for the first player (the others type theirs). */
+  you: string;
+  onStart: (players: PlayerSetup[]) => void;
+  onBack: () => void;
+}) {
   const [players, setPlayers] = useState<PlayerSetup[]>([
-    { name: "Player 1", color: "red" },
+    { name: you || "Player 1", color: "red" },
     { name: "Bot 1", color: "purple", isBot: true },
   ]);
   const used = players.map((p) => p.color);

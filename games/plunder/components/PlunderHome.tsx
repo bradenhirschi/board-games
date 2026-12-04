@@ -195,7 +195,7 @@ export default function PlunderHome() {
   if (localSetup)
     return (
       <main className="pl-screen pl-screen-home">
-        <Setup onStart={start} onBack={() => setLocalSetup(false)} />
+        <Setup you={name.trim()} onStart={start} onBack={() => setLocalSetup(false)} />
       </main>
     );
 
@@ -225,7 +225,7 @@ export default function PlunderHome() {
           </div>
         )}
 
-        {tab === "online" && onlineAvailable && <OnlineStart name={name} setName={updateName} onOpenRoom={openRoom} />}
+        {tab === "online" && onlineAvailable && <OnlineStart name={name} onOpenRoom={openRoom} />}
 
         {(tab === "local" || !onlineAvailable) && (
           <section className="pl-local-start">
@@ -276,16 +276,8 @@ export default function PlunderHome() {
   );
 }
 
-/** Your name and a room code: a new code opens a room (you host), an existing one joins it. */
-function OnlineStart({
-  name,
-  setName,
-  onOpenRoom,
-}: {
-  name: string;
-  setName: (name: string) => void;
-  onOpenRoom: (code: string) => void;
-}) {
+/** A room code: a new code opens a room (you host), an existing one joins it. Your name is in the profile menu. */
+function OnlineStart({ name, onOpenRoom }: { name: string; onOpenRoom: (code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -312,17 +304,6 @@ function OnlineStart({
 
   return (
     <section className="pl-online-start">
-      <label className="pl-field">
-        <span className="pl-home-label">Your name</span>
-        <input
-          className="pl-input"
-          value={name}
-          maxLength={14}
-          placeholder="Captain"
-          autoComplete="nickname"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
       <form
         className="pl-field"
         onSubmit={(e) => {

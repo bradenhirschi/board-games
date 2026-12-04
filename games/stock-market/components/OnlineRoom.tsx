@@ -157,7 +157,6 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
   const [busy, setBusy] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joinName, setJoinName] = useState(name);
   const [copied, setCopied] = useState(false);
   const isHost = room.hostUid === uid;
   const seated = room.memberUids.includes(uid);
@@ -277,18 +276,15 @@ function Lobby({ header, room, uid, name, onQuit }: { header: ReactNode; room: R
 
         {!seated && (
           <form
-            className="join-form"
+            className="join-form stock-lobby-join"
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => joinRoom(room.code, uid, joinName.trim() || "Player"));
+              run(() => joinRoom(room.code, uid, name.trim() || "Player"));
             }}
           >
-            <input
-              value={joinName}
-              maxLength={16}
-              onChange={(e) => setJoinName(e.target.value)}
-              aria-label="Your name"
-            />
+            <p className="muted">
+              Joining as <b>{name.trim() || "Player"}</b>. Change your name in the profile menu (top right).
+            </p>
             <button className="btn btn-primary" disabled={busy || room.seats.length >= maxSeats}>
               {room.seats.length >= maxSeats ? "Room is full" : ranked ? "Join ranked game" : "Join game"}
             </button>
