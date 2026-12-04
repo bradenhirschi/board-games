@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "./bot";
 import { CAREERS } from "./board";
-import { newGame, reducer, type GameState } from "./engine";
+import { BOT_LEVELS, newGame, reducer, type GameState } from "./engine";
 import {
   beginRounds,
   roundOrder,
@@ -9,6 +9,7 @@ import {
   simulReplaceWithBot,
   simulTimeout,
   stageKey,
+  stillPlaying,
   view,
   waitingOn,
 } from "./simultaneous";
@@ -83,15 +84,28 @@ describe("the sell stage", () => {
     expect(view(s, 0).players[0].shares.ALCOA).toBe(6);
   });
 
-  it("throws hidden dice on Roll and waits for everyone", () => {
+  it("lands the dice at once on Roll, without waiting for the others", () => {
     let s = game();
-    s = must(simulMove(s, 0, { type: "rollDice" }, dice(2, 3)));
-    expect(s.simul!.turns[0].dice).toEqual([2, 3]);
-    expect(view(s, 0).dice).toBeNull();
+    const market = s.market;
+    s = must(simulMove(s, 0, { type: "rollDice" }, dice(1, 1))); // A: 2 from START (even: ccw)
+    const a = view(s, 0);
+    expect(a.dice).toEqual([1, 1]);
+    expect(a.players[0].pos).toEqual({ kind: "track", index: 4 });
+    expect(a.phase.t).toBe("afterRoll");
+    expect(a.market).toBe(moveMarket(market, 2));
+    // B hasn't rolled: their view and the stage are untouched.
+    expect(view(s, 1).dice).toBeNull();
+    expect(view(s, 1).market).toBe(market);
     expect(s.simul!.stage).toBe("sell");
     expect(waitingOn(s)).toEqual([1]);
-    // Can't roll twice, or sell after rolling.
+    // Can't roll twice, or sell at the board price after rolling.
     expect(simulMove(s, 0, { type: "rollDice" }, dice(1))).toBeNull();
+    expect(simulMove(s, 0, { type: "sell", stock: "ALCOA", qty: 1 }, dice(1))).toBeNull();
+    // A can buy and end their turn before B rolls; the round waits for B.
+    s = must(simulMove(s, 0, { type: "endTurn" }, dice(1)));
+    expect(s.simul!.turns[0].done).toBe(true);
+    expect(stillPlaying(s)).toEqual([1]);
+    expect(s.simul!.round).toBe(1);
   });
 
   it("reveals every throw once the last player rolls, each moving the market only for themselves", () => {
@@ -256,7 +270,7 @@ describe("whole games", () => {
         { name: "C", isBot: false },
         { name: "D", isBot: true },
       ];
-      let s = beginRounds(newGame(setup, 25_000, g % 2 ? "easy" : "normal", true, false, true), d6)!;
+      let s = beginRounds(newGame(setup, 25_000, BOT_LEVELS[g % BOT_LEVELS.length], true, false, true), d6)!;
       for (let step = 0; step < 20_000 && s.phase.t !== "gameOver"; step++) {
         const seat = waitingOn(s).find((i) => !s.players[i].isBot);
         if (seat === undefined) throw new Error("stuck waiting on bots");

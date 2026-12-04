@@ -117,9 +117,9 @@ export interface GameState {
   simul?: SimulState;
 }
 
-export type BotLevel = "easy" | "normal";
-export const BOT_LEVELS: BotLevel[] = ["easy", "normal"];
-export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: "Easy", normal: "Normal" };
+export type BotLevel = "easy" | "normal" | "hard";
+export const BOT_LEVELS: BotLevel[] = ["easy", "normal", "hard"];
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 
 export interface GameSettings {
   target: number;

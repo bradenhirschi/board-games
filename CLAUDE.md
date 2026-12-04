@@ -95,15 +95,19 @@ rules, how online play works, and the file map; read it first.
 
 - `lib/engine.ts`: pure rules reducer over a serialisable `GameState` (no clocks or randomness;
   dice come in on the `roll` action). Log entries can carry `sound: "cash" | "loss"`.
-- `lib/bot.ts`: computer players; levels `easy` and `normal` (`GameState.botLevel`).
+- `lib/bot.ts`: computer players; levels `easy`, `normal` and `hard` (`GameState.botLevel`). `hard` is
+  `lib/hardBot.ts`: it values shares above cash (meetings multiply them), then before each roll scores
+  where each dice total would land it and sells only what that says (mostly just enough to pay a
+  reachable broker fee); it beats `normal` about 7 games in 10 heads-up.
 - `lib/online.ts`, `lib/rooms.ts`, `components/OnlineRoom.tsx`: online rooms in Firestore
   (`stockMarketRooms/{code}`), moves saved in transactions and replayed with animation on every
   phone. No server code (Firebase free tier, no Cloud Functions).
 - `lib/simultaneous.ts`, `components/SimulGame.tsx`: the online "Simultaneous turns" mode. Each
   player's turn runs on a private copy (`view`) through the normal reducer; `GameState.simul` holds
   the round (stage `sell` 60 s / `act` 60 s, per-seat turns, last round's summary). Settled with
-  the owner: salaries for every throw of the round; Phase 2's timer starts at the reveal; the order
-  rotates a seat per round; timeouts enter meetings and cover fees by selling the biggest holding;
+  the owner: salaries for every throw of the round; each throw lands as soon as it's rolled (no
+  waiting for the others), and Phase 2's timer starts once everyone has rolled; the order rotates
+  a seat per round; timeouts enter meetings and cover fees by selling the biggest holding;
   richest wins if several reach the target. The room's `stageStartedAt` (server time) drives timers.
 - `lib/sound.ts`: Web Audio synthesized sounds (dice, turn bell, ca-ching, "womp womp").
 - `components/Game.tsx`: the game screen (`GameView`), local game, turn controls.

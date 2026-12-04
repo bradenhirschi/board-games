@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botMove } from "./bot";
 import { CAREERS, START_SQUARES, TRACK, arrowFor, directionFor, salaryOf } from "./board";
-import { newGame, reducer, netWorth, type Action, type GameState, type Pos } from "./engine";
+import { BOT_LEVELS, newGame, reducer, netWorth, type Action, type GameState, type Pos } from "./engine";
 import { lowestPrice, moveMarket, priceAt } from "./stocks";
 
 const DOCTOR = CAREERS.findIndex((c) => c.name === "Doctor");
@@ -393,7 +393,7 @@ describe("winning", () => {
 });
 
 describe("bot games", () => {
-  it.each(["easy", "normal"] as const)(
+  it.each(BOT_LEVELS)(
     "play to completion (%s)",
     (level) => {
       const turns: number[] = [];

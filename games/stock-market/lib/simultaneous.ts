@@ -20,12 +20,13 @@ import { STOCK_ORDER, lowestPrice, moveMarket } from "./stocks";
  * "Simultaneous turns" (online only): everyone plays each round at the same time, in private.
  *
  * 1. `sell`: before the throw, everyone may sell at the board price (and workers may change
- *    occupation or go to market), then presses Roll. The dice are thrown then but stay hidden.
- * 2. Once everyone has rolled (or time runs out), each player's own throw is revealed: their
- *    token walks, and their copy of the market moves by their own landing only. Salaries are
- *    paid for every throw of the round.
- * 3. `act`: everyone may buy at their own updated price and sell at the lowest price, then
- *    ends their turn.
+ *    occupation or go to market), then presses Roll. The dice land at once, as in a normal turn:
+ *    the token walks, and their copy of the market moves by their own landing only. Every
+ *    worker whose numbers it hits is paid, so workers are paid for every throw of the round.
+ * 2. Having rolled, a player buys at their own updated price and sells at the lowest price,
+ *    then ends their turn, without waiting for the others to roll.
+ * 3. `act`: once everyone has rolled (or the sell time runs out), whoever is still trading has
+ *    the act stage's time to end their turn.
  * 4. When everyone is done, every player's turn is shown in a fixed order (it rotates by one
  *    seat each round) and their market moves are applied to the real market in that order.
  *
@@ -45,7 +46,7 @@ export interface SimulTurn {
   /** Their copy of the market: the real one, moved only by their own landing. */
   market: number;
   phase: Phase;
-  /** Their throw, made when they pressed Roll (hidden from them until everyone has rolled). */
+  /** Their throw, made (and shown to them) when they pressed Roll. */
   dice: [number, number] | null;
   lastLanding: Pos | null;
   lastMarketDelta: number;
@@ -56,7 +57,7 @@ export interface SimulTurn {
   done: boolean;
   /** Ran out of time in the sell stage: from then on, their turn plays itself. */
   timedOut?: boolean;
-  /** Where their token was when the throw was revealed, and every square it has stepped to since. */
+  /** Where their token was when they rolled, and every square it has stepped to since. */
   pathFrom: Pos | null;
   path: Pos[];
 }
@@ -104,11 +105,18 @@ export function stageMs(state: GameState): number {
   return (state.simul.stage === "sell" ? SELL_SECONDS : ACT_SECONDS) * 1000;
 }
 
-/** Players still to roll (`sell`) or to end their turn (`act`). */
+/** Players still to roll (`sell`) or to end their turn (`act`): the stage ends without them. */
 export function waitingOn(state: GameState): number[] {
   const sim = state.simul;
   if (!sim || state.phase.t === "gameOver") return [];
   return sim.turns.flatMap((t, i) => ((sim.stage === "sell" ? t.rolled : t.done) ? [] : [i]));
+}
+
+/** Players who haven't ended their turn yet: the round ends without them. */
+export function stillPlaying(state: GameState): number[] {
+  const sim = state.simul;
+  if (!sim || state.phase.t === "gameOver") return [];
+  return sim.turns.flatMap((t, i) => (t.done ? [] : [i]));
 }
 
 /**
@@ -126,8 +134,8 @@ export function view(state: GameState, seat: number): GameState {
     players: state.players.map((p, i) => (i === seat ? t.player : p)),
     market: t.market,
     phase: t.phase,
-    // Their own throw, once everyone's has been revealed.
-    dice: sim.stage === "act" ? t.dice : null,
+    // Their own throw, once they've rolled.
+    dice: t.rolled ? t.dice : null,
     lastLanding: t.lastLanding,
     lastMarketDelta: t.lastMarketDelta,
     log: [...t.log, ...state.log],
@@ -153,7 +161,7 @@ function absorb(s: GameState, seat: number, v: GameState) {
   }
   const at = t.player.pos;
   const last = t.path.length ? t.path[t.path.length - 1] : t.pathFrom;
-  if (s.simul!.stage === "act" && at && JSON.stringify(at) !== JSON.stringify(last)) t.path.push(at);
+  if (t.rolled && at && JSON.stringify(at) !== JSON.stringify(last)) t.path.push(at);
 }
 
 /** Apply one rules action to a seat's private game. False if it isn't allowed. */
@@ -209,15 +217,12 @@ const ACT_ACTIONS = new Set<Action["type"]>(["detour", "buy", "forcedSell", "goB
 
 /** Apply `seat`'s decision without moving the round on. False if it isn't allowed now. */
 function decide(s: GameState, seat: number, d: SimulDecision, rollDie: () => number): boolean {
-  const sim = s.simul!;
-  const t = sim.turns[seat];
+  const t = s.simul!.turns[seat];
   if (!t || t.done) return false;
-  if (sim.stage === "sell") {
-    if (t.rolled) return false;
+  if (!t.rolled) {
     if (d.type === "rollDice") {
       if (!canRoll(view(s, seat))) return false;
-      t.rolled = true;
-      t.dice = [rollDie(), rollDie()];
+      rollFor(s, seat, [rollDie(), rollDie()]);
       return true;
     }
     return SELL_ACTIONS.has(d.type) && applyTo(s, seat, d);
@@ -228,30 +233,28 @@ function decide(s: GameState, seat: number, d: SimulDecision, rollDie: () => num
   return true;
 }
 
-/** Everyone has rolled: reveal each throw, pay salaries, walk the tokens. */
-function reveal(s: GameState) {
-  const sim = s.simul!;
-  sim.stage = "act";
-  const totals = sim.turns.map((t) => t.dice![0] + t.dice![1]);
-  sim.turns.forEach((t, seat) => {
-    t.pathFrom = t.player.pos;
-    t.path = [];
-    applyTo(s, seat, { type: "roll", dice: t.dice!, noSalaries: true });
-  });
-  // Salaries: a worker is paid for every throw of the round that hits their numbers.
-  sim.turns.forEach((t, seat) => {
-    const w = t.player;
+/** `seat` throws `dice`: their token walks at once, and every worker it hits is paid. */
+function rollFor(s: GameState, seat: number, dice: [number, number]) {
+  const t = s.simul!.turns[seat];
+  t.rolled = true;
+  t.dice = dice;
+  t.pathFrom = t.player.pos;
+  t.path = [];
+  applyTo(s, seat, { type: "roll", dice, noSalaries: true });
+  // Salaries: a worker is paid for every throw of the round that hits their numbers, whenever
+  // it's thrown (their own included, and after they've ended their turn).
+  const total = dice[0] + dice[1];
+  s.simul!.turns.forEach((other, to) => {
+    const w = other.player;
     if (w.status !== "work" || w.career === null) return;
     const career = CAREERS[w.career];
+    if (!career.rolls.includes(total)) return;
     const salary = salaryOf(career, s.balancedCareers);
-    totals.forEach((total, by) => {
-      if (!career.rolls.includes(total)) return;
-      w.cash += salary;
-      const whose = by === seat ? "your" : `${s.players[by].name}'s`;
-      privateLog(s, seat, `earns a $${salary} ${career.name} salary (${whose} ${total})`, "money");
-    });
+    w.cash += salary;
+    const whose = to === seat ? "your" : `${s.players[seat].name}'s`;
+    privateLog(s, to, `earns a $${salary} ${career.name} salary (${whose} ${total})`, "money");
   });
-  sim.turns.forEach((_, seat) => advance(s, seat));
+  advance(s, seat);
 }
 
 /** Everyone is done: apply the market moves in order, merge everyone's turn, start the next round. */
@@ -324,7 +327,7 @@ function settle(s: GameState, rollDie: () => number) {
     const sim = s.simul;
     sim.turns.forEach((t, seat) => {
       if (!t.player.isBot) return;
-      for (let k = 0; k < 30 && !t.done && !(sim.stage === "sell" && t.rolled); k++) {
+      for (let k = 0; k < 30 && !t.done; k++) {
         const move = botMove(view(s, seat));
         if (!move || !decide(s, seat, move, rollDie)) {
           // Nothing sensible to do: let the turn play itself.
@@ -333,13 +336,15 @@ function settle(s: GameState, rollDie: () => number) {
         }
       }
     });
-    if (waitingOn(s).length > 0) return;
-    if (sim.stage === "sell") reveal(s);
-    else {
-      finishRound(s);
-      // Only one round per call, even if every seat is a bot.
-      if (s.simul.turns.every((t) => t.player.isBot)) return;
+    if (sim.stage === "sell") {
+      if (waitingOn(s).length > 0) return;
+      // Everyone has rolled: whoever is still trading gets the act stage's time.
+      sim.stage = "act";
     }
+    if (stillPlaying(s).length > 0) return;
+    finishRound(s);
+    // Only one round per call, even if every seat is a bot.
+    if (s.simul.turns.every((t) => t.player.isBot)) return;
   }
 }
 

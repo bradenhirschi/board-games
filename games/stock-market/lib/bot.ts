@@ -9,6 +9,7 @@ import {
   type BotLevel,
   type GameState,
 } from "./engine";
+import { hardBotMove } from "./hardBot";
 import { STOCK_ORDER, lowestPrice, pricePosition } from "./stocks";
 
 /** What a computer player wants to do next. `roll` is handled by the UI so the dice animate. */
@@ -25,6 +26,7 @@ const EASY_CAREERS = [0, 1];
  * - easy: buys on a whim at almost any price, sells only near the very top, keeps little
  *   cash back and skips half of its shareholders' meetings.
  * - normal: buys low and sells high with a safe cash reserve.
+ * - hard: works out each roll's odds before it rolls (see `hardBot.ts`).
  */
 interface Style {
   /** Sell a holding once its price is this far up its ladder (0 = cheapest, 1 = dearest). */
@@ -37,7 +39,7 @@ interface Style {
   meetings: number;
 }
 
-const STYLES: Record<BotLevel, Style> = {
+const STYLES: Record<Exclude<BotLevel, "hard">, Style> = {
   easy: {
     sellAt: 0.92,
     appetite: () => 0.15 + Math.random() * 0.5,
@@ -53,9 +55,10 @@ const STYLES: Record<BotLevel, Style> = {
 };
 
 export function botMove(state: GameState): BotMove | null {
+  const level = state.botLevel ?? "normal";
+  if (level === "hard") return hardBotMove(state);
   const ph = state.phase;
   const p = state.players[state.current];
-  const level = state.botLevel ?? "normal";
   const style = STYLES[level];
 
   switch (ph.t) {
