@@ -92,6 +92,12 @@ rules, how online play works, and the file map; read it first.
   (`plunderRooms`, same pattern and rules as Stock Market's), `components/Online.tsx` (start, lobby,
   game wrapper). `PlunderGame` takes `seat` online (left out for pass-and-play) and `onAct`.
 - Stock Market paths below are relative to `games/stock-market/` unless they start with `app/`.
+- **Big Board** (Stock Market expansion, README "Big Board"): `GameState.board === "big"`, chosen in setup
+  (`GameSettings.bigBoard`, room field `bigBoard`). Avenues from each START to the Exchange (`Pos` kinds
+  `avenue` and `exchange`), movement in `lib/bigBoard.ts` (`avenueStep`, `waysAt`), phase `chooseWay` at
+  START and the Exchange. Settled with the owner: the Exchange is mobility only (5% of net worth to go into
+  it, no buying there); avenues bridge over the meetings; prices are the "bars" design. Avenue squares and
+  the fee are first guesses to tune after playtesting. Not in ranked yet.
 
 - `lib/engine.ts`: pure rules reducer over a serialisable `GameState` (no clocks or randomness;
   dice come in on the `roll` action). Log entries can carry `sound: "cash" | "loss"`.

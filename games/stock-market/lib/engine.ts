@@ -9,10 +9,13 @@ import {
   exitDirection,
   laneAtEntrance,
   laneSplit,
+  marketMove,
   salaryOf,
   step as stepIndex,
   type Dir,
+  type Side,
 } from "./board";
+import { avenueSquare, avenueStep, chooseWay, exchangeFee, waysAt, type Ave, type Way } from "./bigBoard";
 import type { SimulState } from "./simultaneous";
 import type { RankedBotId } from "./ranked";
 import { MARKET_START, STOCKS, STOCK_ORDER, lowestPrice, moveMarket, priceAt, type StockId } from "./stocks";
@@ -21,7 +24,13 @@ import { MARKET_START, STOCKS, STOCK_ORDER, lowestPrice, moveMarket, priceAt, ty
 // State
 // ---------------------------------------------------------------------------
 
-export type Pos = { kind: "track"; index: number } | { kind: "lane"; lane: number; from: 0 | 1; p: number };
+export type Pos =
+  | { kind: "track"; index: number }
+  | { kind: "lane"; lane: number; from: 0 | 1; p: number }
+  /** Big Board: square `k` of an avenue, counted from its START (0) toward the Exchange. */
+  | { kind: "avenue"; side: Side; k: number }
+  /** Big Board: the Exchange, where the avenues cross. */
+  | { kind: "exchange" };
 
 export type Holdings = Record<StockId, number>;
 
@@ -48,9 +57,11 @@ export type Phase =
    * `leftLane`: the meeting the player just walked out of this move. They can't turn straight
    * back into it from its other entrance, but may enter a different meeting further on.
    */
-  | { t: "moving"; remaining: number; dir: Dir; skipDetourAt: number | null; leftLane: number | null }
+  | ({ t: "moving"; remaining: number; dir: Dir; skipDetourAt: number | null; leftLane: number | null } & BigMove)
   /** Passing (or leaving) an entrance for a stock the player owns. */
-  | { t: "detour"; remaining: number; dir: Dir; stock: StockId; at: number }
+  | ({ t: "detour"; remaining: number; dir: Dir; stock: StockId; at: number } & BigMove)
+  /** Big Board: at START or the Exchange with steps left, the player picks which way to go. */
+  | ({ t: "chooseWay"; remaining: number; dir: Dir; ways: Way[]; leftLane: number | null } & BigMove)
   /**
    * After landing, until the player ends their turn. They may sell at the lowest board
    * price, and buy the stock they landed on (`buy`) if it was a stock square. `split`: the
@@ -58,8 +69,18 @@ export type Phase =
    */
   | { t: "afterRoll"; buy: BuyOffer | null; fee?: FeePaid; split?: SplitPaid }
   /** A fee is due and the player is short: sell at the lowest board price, or go broke. */
-  | { t: "raiseCash"; owed: number; reason: string }
+  | { t: "raiseCash"; owed: number; reason: string; buy?: BuyOffer | null; split?: SplitPaid }
   | { t: "gameOver"; winnerId: number; reason: "target" };
+
+/** Big Board movement state, carried through a move (absent on the classic board). */
+export interface BigMove {
+  /** Heading along an avenue, or out of the Exchange toward a side (absent: on the ring). */
+  ave?: Ave;
+  /** The side the token came into the Exchange from (no turning back that way). */
+  from?: Side;
+  /** Exchange fee owed so far this move, paid on landing. */
+  exchangeFee?: number;
+}
 
 /** A shareholders' meeting square landed on: "`n` FOR 1", paying `gained` shares of `stock`. */
 export interface SplitPaid {
@@ -120,6 +141,8 @@ export interface GameState {
   simultaneous?: boolean;
   /** The round in progress in a simultaneous game (absent while occupations are chosen). */
   simul?: SimulState;
+  /** Which board: the classic ring, or the Big Board with crosstown avenues (older saves: classic). */
+  board?: "classic" | "big";
 }
 
 export type BotLevel = "easy" | "normal" | "hard";
@@ -133,6 +156,8 @@ export interface GameSettings {
   balancedCareers: boolean;
   /** Online only: everyone takes their turns at the same time. */
   simultaneous?: boolean;
+  /** The Big Board (crosstown avenues and the Exchange) instead of the classic ring. */
+  bigBoard?: boolean;
 }
 
 export interface PlayerSetup {
@@ -175,6 +200,7 @@ export function newGame(
   startWithCash = false,
   balancedCareers = false,
   simultaneous = false,
+  bigBoard = false,
 ): GameState {
   return {
     version: 3,
@@ -204,6 +230,7 @@ export function newGame(
     botLevel,
     balancedCareers,
     ...(simultaneous ? { simultaneous: true } : {}),
+    ...(bigBoard ? { board: "big" as const } : {}),
   };
 }
 
@@ -242,6 +269,8 @@ export type Action =
   | { type: "roll"; dice: [number, number]; noSalaries?: boolean }
   | { type: "step" }
   | { type: "detour"; enter: boolean }
+  /** Big Board: the way to go from START or the Exchange. */
+  | { type: "chooseWay"; way: Way }
   | { type: "buy"; qty: number }
   | { type: "endTurn" }
   | { type: "forcedSell"; stock: StockId; qty: number }
@@ -338,17 +367,55 @@ function apply(s: GameState, a: Action): boolean {
       const pos = p.pos!;
       const dir: Dir = pos.kind === "track" ? directionFor(pos.index, total) : "cw";
       s.phase = { t: "moving", remaining: total, dir, skipDetourAt: null, leftLane: null };
+      if (s.board === "big") {
+        const ways = waysAt(pos, true, dir, undefined);
+        if (ways.length) s.phase = { t: "chooseWay", remaining: total, dir, ways, leftLane: null };
+        else if (pos.kind === "avenue") s.phase.ave = "in";
+      }
+      return true;
+    }
+
+    case "chooseWay": {
+      if (ph.t !== "chooseWay" || !ph.ways.includes(a.way)) return false;
+      const { dir, ave } = chooseWay(a.way, ph.dir);
+      s.phase = {
+        t: "moving",
+        remaining: ph.remaining,
+        dir,
+        skipDetourAt: null,
+        leftLane: ph.leftLane,
+        ...bigMove(ave, ph.from, ph.exchangeFee),
+      };
       return true;
     }
 
     case "step": {
       if (ph.t !== "moving") return false;
       const pos = p.pos!;
-      if (pos.kind === "track") {
+      const onAvenue = s.board === "big" ? avenueStep(pos, ph.ave) : null;
+      if (onAvenue) {
+        p.pos = onAvenue.pos;
+        ph.ave = onAvenue.ave;
+        if (onAvenue.from) ph.from = onAvenue.from;
+        if (p.pos.kind === "exchange") {
+          const fee = exchangeFee(netWorth(p, s.market));
+          ph.exchangeFee = (ph.exchangeFee ?? 0) + fee;
+          log(s, p.id, `goes into the Exchange: a $${fmt(fee)} fee (5% of net worth)`, "bad");
+        }
+      } else if (pos.kind === "avenue" || pos.kind === "exchange") {
+        return false;
+      } else if (pos.kind === "track") {
         const stock = entranceStock(pos.index);
         const lane = laneAtEntrance(pos.index)?.lane ?? null;
         if (stock && p.shares[stock] > 0 && lane !== (ph.leftLane ?? null) && ph.skipDetourAt !== pos.index) {
-          s.phase = { t: "detour", remaining: ph.remaining, dir: ph.dir, stock, at: pos.index };
+          s.phase = {
+            t: "detour",
+            remaining: ph.remaining,
+            dir: ph.dir,
+            stock,
+            at: pos.index,
+            ...bigMove(ph.ave, ph.from, ph.exchangeFee),
+          };
           return true;
         }
         p.pos = { kind: "track", index: stepIndex(pos.index, ph.dir) };
@@ -364,19 +431,32 @@ function apply(s: GameState, a: Action): boolean {
       ph.skipDetourAt = null;
       ph.remaining -= 1;
       if (ph.remaining === 0) land(s);
+      else if (s.board === "big") {
+        const ways = waysAt(p.pos, false, ph.dir, ph.ave, ph.from);
+        if (ways.length)
+          s.phase = {
+            t: "chooseWay",
+            remaining: ph.remaining,
+            dir: ph.dir,
+            ways,
+            leftLane: ph.leftLane,
+            ...bigMove(ph.ave, ph.from, ph.exchangeFee),
+          };
+      }
       return true;
     }
 
     case "detour": {
       if (ph.t !== "detour") return false;
+      const big = bigMove(ph.ave, ph.from, ph.exchangeFee);
       if (!a.enter) {
-        s.phase = { t: "moving", remaining: ph.remaining, dir: ph.dir, skipDetourAt: ph.at, leftLane: null };
+        s.phase = { t: "moving", remaining: ph.remaining, dir: ph.dir, skipDetourAt: ph.at, leftLane: null, ...big };
         return true;
       }
       const entry = laneAtEntrance(ph.at)!;
       p.pos = { kind: "lane", lane: entry.lane, from: entry.from, p: 0 };
       log(s, p.id, `detours into the ${STOCKS[ph.stock].name} shareholders' meeting`);
-      s.phase = { t: "moving", remaining: ph.remaining - 1, dir: ph.dir, skipDetourAt: null, leftLane: null };
+      s.phase = { t: "moving", remaining: ph.remaining - 1, dir: ph.dir, skipDetourAt: null, leftLane: null, ...big };
       if (ph.remaining - 1 === 0) land(s);
       return true;
     }
@@ -427,7 +507,7 @@ function apply(s: GameState, a: Action): boolean {
         return true;
       }
       log(s, p.id, `must sell ${qty} ${STOCKS[a.stock].name} at the lowest price, $${price}`, "bad", "cash");
-      if (p.cash >= ph.owed) payFee(s, ph.owed, ph.reason);
+      if (p.cash >= ph.owed) payFee(s, ph.owed, ph.reason, ph.buy ?? null, ph.split);
       return true;
     }
 
@@ -458,6 +538,7 @@ function paySalaries(s: GameState, total: number) {
 function land(s: GameState) {
   const p = s.players[s.current];
   const pos = p.pos!;
+  const toll = s.phase.t === "moving" ? (s.phase.exchangeFee ?? 0) : 0;
   s.lastLanding = { ...pos };
 
   if (pos.kind === "lane") {
@@ -471,11 +552,16 @@ function land(s: GameState) {
       p.shares[id] += gained;
       log(s, p.id, `lands on ${n} FOR 1 and receives ${gained} ${STOCKS[id].name} shares (now ${p.shares[id]})`, "up");
     }
-    s.phase = { t: "afterRoll", buy: null, split: { n, stock: id, gained } };
-    return;
+    return settle(s, toll, 0, "", null, { n, stock: id, gained });
   }
 
-  const sq = TRACK[pos.index];
+  if (pos.kind === "exchange") {
+    // The Exchange is only a crossroads: no market move, nothing to buy.
+    log(s, p.id, "lands on the Exchange");
+    return settle(s, toll, 0, "", null);
+  }
+
+  const sq = pos.kind === "avenue" ? ({ kind: "stock", ...avenueSquare(pos) } as const) : TRACK[pos.index];
   const before = s.market;
   if (sq.kind !== "start") s.market = moveMarket(s.market, sq.move);
   s.lastMarketDelta = s.market - before;
@@ -484,7 +570,7 @@ function land(s: GameState) {
     log(
       s,
       p.id,
-      `lands on ${squareName(pos.index)}: market ${word} ${Math.abs(sq.move)} (${before} → ${s.market})`,
+      `lands on ${posName(pos)}: market ${word} ${Math.abs(sq.move)} (${before} → ${s.market})`,
       sq.move > 0 ? "up" : "down",
       sq.kind === "corner" || sq.kind === "sellAll" ? "loss" : undefined,
     );
@@ -494,9 +580,9 @@ function land(s: GameState) {
 
   switch (sq.kind) {
     case "start":
-      return charge(s, START_FEE, "$100 START fee");
+      return settle(s, toll, START_FEE, "$100 START fee", null);
     case "corner":
-      return charge(s, BROKER_FEE_PER_SHARE * totalShares(p), "broker fee");
+      return settle(s, toll, BROKER_FEE_PER_SHARE * totalShares(p), "broker fee", null);
     case "sellAll": {
       const qty = p.shares[sq.stock];
       if (qty > 0) {
@@ -505,7 +591,7 @@ function land(s: GameState) {
         p.cash += qty * price;
         log(s, p.id, `must sell all ${qty} ${STOCKS[sq.stock].name} at the lowest price, $${price}`, "bad");
       }
-      return afterRoll(s, null);
+      return settle(s, toll, 0, "", null);
     }
     case "stock": {
       const owned = p.shares[sq.stock];
@@ -516,14 +602,26 @@ function land(s: GameState) {
       const offer: BuyOffer = {
         stock: sq.stock,
         price: priceAt(sq.stock, s.market),
-        limited: !!sq.limitOne,
+        limited: "limitOne" in sq && !!sq.limitOne,
         max: 0,
         bought: 0,
       };
-      offer.max = buyable(p.cash, offer);
-      return afterRoll(s, offer);
+      return settle(s, toll, 0, "", offer);
     }
   }
+}
+
+/**
+ * End a landing: charge the Exchange fee owed for the move (`toll`) together with the square's own
+ * fee, then let the player act (buy, sell low, end the turn).
+ */
+function settle(s: GameState, toll: number, fee: number, reason: string, buy: BuyOffer | null, split?: SplitPaid) {
+  if (toll > 0) {
+    reason = fee > 0 ? `Exchange fee and ${feeName(reason)}` : "Exchange fee";
+    fee += toll;
+  }
+  if (reason) return charge(s, fee, reason, buy, split);
+  afterRoll(s, buy, undefined, split);
 }
 
 /** Shares of the offered stock the player can buy right now. */
@@ -533,23 +631,36 @@ function buyable(cash: number, offer: BuyOffer): number {
 }
 
 /** The player has landed; they act (sell low, maybe buy) until they end their turn. */
-function afterRoll(s: GameState, buy: BuyOffer | null, fee?: FeePaid) {
+function afterRoll(s: GameState, buy: BuyOffer | null, fee?: FeePaid, split?: SplitPaid) {
+  if (buy) buy.max = buyable(s.players[s.current].cash, buy);
   // No `fee: undefined` key: Firestore rejects undefined fields.
-  s.phase = fee ? { t: "afterRoll", buy, fee } : { t: "afterRoll", buy };
+  s.phase = { t: "afterRoll", buy, ...(fee ? { fee } : {}), ...(split ? { split } : {}) };
 }
 
-function charge(s: GameState, amount: number, reason: string) {
+function charge(s: GameState, amount: number, reason: string, buy: BuyOffer | null = null, split?: SplitPaid) {
   const p = s.players[s.current];
-  if (amount <= 0) return afterRoll(s, null, { amount: 0, reason });
-  if (p.cash >= amount) return payFee(s, amount, reason);
-  s.phase = { t: "raiseCash", owed: amount, reason };
+  if (amount <= 0) return afterRoll(s, buy, { amount: 0, reason }, split);
+  if (p.cash >= amount) return payFee(s, amount, reason, buy, split);
+  s.phase = { t: "raiseCash", owed: amount, reason, ...(buy ? { buy } : {}), ...(split ? { split } : {}) };
 }
 
-function payFee(s: GameState, amount: number, reason: string) {
+function payFee(s: GameState, amount: number, reason: string, buy: BuyOffer | null = null, split?: SplitPaid) {
   const p = s.players[s.current];
   p.cash -= amount;
   log(s, p.id, `pays a $${fmt(amount)} ${feeName(reason)}`, "bad");
-  afterRoll(s, null, { amount, reason });
+  afterRoll(s, buy, { amount, reason }, split);
+}
+
+/** The Big Board fields of a move, without undefined keys (Firestore rejects them). */
+function bigMove(ave: Ave | undefined, from: Side | undefined, exchangeFee: number | undefined): BigMove {
+  return { ...(ave ? { ave } : {}), ...(from ? { from } : {}), ...(exchangeFee ? { exchangeFee } : {}) };
+}
+
+/** How far landing on `pos` moves the market (0 for START, the Exchange and meetings). */
+export function landingMove(pos: Pos): number {
+  if (pos.kind === "track") return marketMove(pos.index);
+  if (pos.kind === "avenue") return avenueSquare(pos).move;
+  return 0;
 }
 
 /** "$100 START fee" → "START fee". */
@@ -603,6 +714,8 @@ export function squareName(index: number): string {
 export function posName(pos: Pos | null): string {
   if (!pos) return "—";
   if (pos.kind === "track") return squareName(pos.index);
+  if (pos.kind === "avenue") return STOCKS[avenueSquare(pos).stock].name;
+  if (pos.kind === "exchange") return "the Exchange";
   const entry = TRACK[LANES[pos.lane].entries[pos.from]];
   return entry.kind === "stock" ? `${STOCKS[entry.stock].name} meeting` : "Meeting";
 }

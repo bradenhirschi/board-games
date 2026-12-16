@@ -4058,3 +4058,205 @@ button.link {
   margin: 0;
   font-size: 13.5px;
 }
+
+/* ---------- Big Board: avenues, the Exchange, price bars ---------- */
+.bb-start-arrows {
+  gap: 0.5cqw;
+  font-size: 1.3cqw;
+}
+/* The bridge from START over the meeting: two rails, the meeting showing through. */
+.bb-bridge {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.bb-bridge-v {
+  margin: 0 0.9cqw;
+  border-left: 0.35cqw solid var(--line);
+  border-right: 0.35cqw solid var(--line);
+  background: repeating-linear-gradient(to bottom, rgb(31 58 48 / 0.16) 0 0.5cqw, transparent 0.5cqw 1cqw);
+}
+.bb-bridge-h {
+  margin: 0.9cqw 0;
+  border-top: 0.35cqw solid var(--line);
+  border-bottom: 0.35cqw solid var(--line);
+  background: repeating-linear-gradient(to right, rgb(31 58 48 / 0.16) 0 0.5cqw, transparent 0.5cqw 1cqw);
+}
+.bb-lane-label {
+  justify-content: space-around;
+}
+.board .bb-avenue {
+  justify-content: center;
+  gap: 0.15cqw;
+  padding: 0.2cqw 0.1cqw;
+  border-width: 0.15cqw;
+}
+.bb-av-div {
+  font-size: 0.6cqw;
+  opacity: 0.9;
+}
+.bb-av-name {
+  font-size: 0.72cqw;
+  font-weight: 900;
+  line-height: 1;
+  hyphens: manual;
+}
+.bb-av-move {
+  font-size: 0.62cqw;
+  white-space: nowrap;
+}
+.bb-av-arrow {
+  font-size: 1cqw;
+}
+.board .bb-exchange {
+  justify-content: center;
+  gap: 0.1cqw;
+  background: var(--accent);
+  color: var(--header-ink);
+  border: 0.3cqw solid var(--line);
+  border-radius: 0.6cqw;
+  z-index: 1;
+  box-shadow: 0 0 0 0.35cqw var(--paper), 0 0 0 0.6cqw var(--accent);
+}
+.bb-x-title {
+  font-size: 0.68cqw;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.bb-x-arrows {
+  font-size: 1.9cqw;
+  line-height: 1;
+}
+.bb-x-rule {
+  font-size: 0.5cqw;
+  opacity: 0.85;
+}
+
+/* The four boxes between the avenues hold the price bars. */
+.bb-quad {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1cqw;
+  padding: 0.6cqw 1.2cqw;
+  min-width: 0;
+}
+/* A bar in the stock's colour, filled as far as the price is up its ladder (short = cheap, full = dear). */
+.bb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6cqw;
+  min-width: 0;
+  padding: 0.5cqw 0.7cqw;
+  border-radius: 0.5cqw;
+  color: var(--ink);
+  line-height: 1;
+  background:
+    linear-gradient(to right, var(--c) var(--fill), transparent var(--fill)),
+    color-mix(in srgb, var(--c) 18%, transparent);
+  transition: background 0.6s;
+}
+.bb-bar-name {
+  min-width: 0;
+  font-size: 1.05cqw;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.bb-bar-price {
+  display: flex;
+  align-items: center;
+  gap: 0.3cqw;
+  font-size: 2.3cqw;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.bb-bar-change {
+  font-size: 1.1cqw;
+}
+.bb-bar-change.up {
+  color: var(--up);
+}
+.bb-bar-change.down {
+  color: var(--down);
+}
+
+/* The dice sit in the turn card (the middle of the board is taken by the avenues). */
+.bb-turn-dice {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.turn .bb-turn-dice .die {
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.turn .bb-turn-dice .die .pip::after {
+  width: 5px;
+  height: 5px;
+}
+.turn-heading:has(.bb-turn-dice) {
+  display: flex;
+  align-items: center;
+}
+
+/* Choosing a way at START or the Exchange */
+.way-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.btn.way-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px;
+  min-width: 0;
+  min-height: 58px;
+  text-align: left;
+  line-height: 1.15;
+}
+.way-arrow {
+  flex: none;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+.way-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.way-where {
+  font-size: 13px;
+  font-weight: 700;
+}
+.way-fee {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--down);
+}
+@media (min-width: 901px) {
+  /* Wide screens have their own dice panel beside the turn card. */
+  .bb-turn-dice {
+    display: none;
+  }
+  .btn.way-btn {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .way-text {
+    align-items: center;
+  }
+}

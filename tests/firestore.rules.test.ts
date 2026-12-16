@@ -140,6 +140,11 @@ describe("the lobby", () => {
     await assertFails(room("host").update({ simultaneous: "on" }));
     await assertSucceeds(room("host").update({ simultaneous: true }));
   });
+  it("lets only the host choose the board and requires a boolean", async () => {
+    await assertFails(room("amy").update({ bigBoard: true }));
+    await assertFails(room("host").update({ bigBoard: "big" }));
+    await assertSucceeds(room("host").update({ bigBoard: true }));
+  });
 
   it("lets only the host choose the bot level", async () => {
     await seed(lobby({ memberUids: ["host", "amy"] }));
@@ -185,6 +190,9 @@ describe("during a game", () => {
   });
   it("keeps the simultaneous turns setting fixed during play", async () => {
     await assertFails(room("amy").update({ version: 6, simultaneous: true }));
+  });
+  it("keeps the board fixed during play", async () => {
+    await assertFails(room("amy").update({ version: 6, bigBoard: true }));
   });
 
   it("never lets the bot level change mid-game", async () => {

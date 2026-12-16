@@ -270,3 +270,39 @@ export const CAREERS: Career[] = [
 /** What an occupation pays, with or without the "Balanced Occupations" setting. */
 export const salaryOf = (career: Career, balanced: boolean | undefined) =>
   balanced ? career.balancedSalary : career.salary;
+
+// ---- Big Board: crosstown avenues ----
+
+/** A company square on an avenue (no LIMIT or SELL ALL squares there). */
+export interface AvenueSquare {
+  stock: StockId;
+  dividend: number;
+  move: number;
+}
+
+/**
+ * The four avenue arms, each listed from its START inward to the Exchange (first guess, for
+ * the owner to correct). Every arrow on an avenue points to the Exchange.
+ */
+export const AVENUES: Record<Side, AvenueSquare[]> = {
+  top: [
+    { stock: "AMMO", dividend: DIVIDEND.AMMO, move: -1 },
+    { stock: "WOOL", dividend: DIVIDEND.WOOL, move: 2 },
+    { stock: "ALCOA", dividend: DIVIDEND.ALCOA, move: -3 },
+  ],
+  right: [
+    { stock: "ISHOE", dividend: DIVIDEND.ISHOE, move: 1 },
+    { stock: "WPUB", dividend: DIVIDEND.WPUB, move: -2 },
+    { stock: "CASE", dividend: DIVIDEND.CASE, move: 3 },
+  ],
+  bottom: [
+    { stock: "WPUB", dividend: DIVIDEND.WPUB, move: 1 },
+    { stock: "ALCOA", dividend: DIVIDEND.ALCOA, move: -2 },
+    { stock: "MAYTAG", dividend: DIVIDEND.MAYTAG, move: 3 },
+  ],
+  left: [
+    { stock: "GMILLS", dividend: DIVIDEND.GMILLS, move: -1 },
+    { stock: "AMMO", dividend: DIVIDEND.AMMO, move: 2 },
+    { stock: "WOOL", dividend: DIVIDEND.WOOL, move: -3 },
+  ],
+};

@@ -26,7 +26,7 @@ interface GameSettingsFieldsProps {
 }
 
 export default function GameSettingsFields({ settings, hasBots, disabled, online, onChange }: GameSettingsFieldsProps) {
-  const { target, botLevel, startWithCash, balancedCareers, simultaneous = false } = settings;
+  const { target, botLevel, startWithCash, balancedCareers, simultaneous = false, bigBoard = false } = settings;
   // "Custom…" stays picked while its amount is being typed, even if that matches a preset.
   const [customPicked, setCustomPicked] = useState(false);
   const custom = customPicked || !TARGETS.includes(target);
@@ -68,6 +68,17 @@ export default function GameSettingsFields({ settings, hasBots, disabled, online
           </select>
         )}
       </div>
+      <label className="setup-target">
+        <span>Board</span>
+        <select
+          value={bigBoard ? "big" : "classic"}
+          disabled={disabled}
+          onChange={(event) => onChange({ bigBoard: event.currentTarget.value === "big" })}
+        >
+          <option value="classic">Classic</option>
+          <option value="big">Big Board (avenues)</option>
+        </select>
+      </label>
       <button
         type="button"
         className="stock-cash-switch"

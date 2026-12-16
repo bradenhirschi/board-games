@@ -33,6 +33,26 @@ with simultaneous turns).
 
 Games save automatically in the browser, so a refresh doesn't lose them.
 
+**Big Board** (the setup page's and lobby's **Board** choice; the classic ring is the default): the same ring
+plus two avenues across the middle, from START to START, crossing at **the Exchange**
+(`games/stock-market/lib/bigBoard.ts`; the squares are `AVENUES` in `lib/board.ts`).
+
+- **Choosing your way.** After the throw, a player on START picks any of its three ways (around either way,
+  or up the avenue) instead of the odd/even rule. Passing START on the ring, keep going or turn onto the
+  avenue; coming off an avenue onto START, go either way round. In the Exchange, go any way but back.
+  Elsewhere, keep going the way you're heading; a turn that starts on an avenue heads to the Exchange.
+- **The avenues** bridge over the shareholders' meetings (no way in or out there) and have three company
+  squares each, which work like the ring's (dividend, market move, buy as many as you like). A first guess,
+  to be tuned after playtesting: every arm's moves add up to ±2.
+- **The Exchange** is only a crossroads: going into it (passing through or landing) costs 5% of net worth
+  (`EXCHANGE_FEE_RATE`), charged when you land, together with any fee there. Landing on it moves no
+  market and buys nothing.
+- **Prices** sit in the four boxes between the avenues, one bar per stock: the bar fills as the price climbs
+  its ladder (short is cheap, full is dear), with a green or red arrow after a move. The dice move into the
+  turn card on phones.
+- Bots choose ways by where each one lands (easy bots at random). Works in local, online and simultaneous
+  games; not in ranked games yet.
+
 The quotation board prices in `games/stock-market/lib/stocks.ts` are copied row for row from the playtest board.
 
 ```bash
