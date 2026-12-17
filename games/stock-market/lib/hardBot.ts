@@ -12,6 +12,7 @@ import {
   step,
   type Dir,
   type Side,
+  type Trend,
 } from "./board";
 import { avenueSquare, avenueStep, chooseWay, exchangeFee, waysAt, type Ave, type Way } from "./bigBoard";
 import {
@@ -131,9 +132,9 @@ function payFee(w: Wallet, fee: number, market: number): boolean {
   return true;
 }
 
-/** Where the market goes when a player lands on `pos`. */
-function marketAfter(market: number, pos: Pos): number {
-  return moveMarket(market, landingMove(pos));
+/** Where the market goes when a player lands on `pos` (`trend`: the Bull & Bear board's). */
+function marketAfter(market: number, pos: Pos, trend?: Trend): number {
+  return moveMarket(market, landingMove(pos, trend));
 }
 
 /** The wallet's worth at board prices (what the Exchange fee is charged on). */
@@ -142,25 +143,27 @@ function boardWorth(w: Wallet, market: number): number {
 }
 
 /**
- * The wallet after landing on `pos`: splits, fees, SELL ALL and dividends, and the market there.
- * `bargain` is what buying all it can afford there would add to its worth. Null: it goes broke.
+ * The wallet after landing on `pos`: splits, fees, SELL ALL and dividends, the market there, and
+ * (Bull & Bear) the trend after it. `bargain` is what buying all it can afford there would add to
+ * its worth. Null: it goes broke.
  */
 function land(
   start: Wallet,
   startMarket: number,
   pos: Pos,
   toll = 0,
-): { w: Wallet; market: number; bargain: number } | null {
+  trend?: Trend,
+): { w: Wallet; market: number; bargain: number; trend?: Trend } | null {
   const w: Wallet = { cash: start.cash, shares: { ...start.shares } };
   if (pos.kind === "lane" || pos.kind === "exchange") {
     if (pos.kind === "lane") {
       const id = entranceStock(LANES[pos.lane].entries[pos.from]);
-      if (id) w.shares[id] *= 1 + laneSplit(pos.lane, pos.from, pos.p);
+      if (id) w.shares[id] *= 1 + laneSplit(pos.lane, pos.from, pos.p, trend !== undefined);
     }
-    return payFee(w, toll, startMarket) ? { w, market: startMarket, bargain: 0 } : null;
+    return payFee(w, toll, startMarket) ? { w, market: startMarket, bargain: 0, trend } : null;
   }
   const sq = pos.kind === "avenue" ? ({ kind: "stock", ...avenueSquare(pos) } as const) : TRACK[pos.index];
-  const market = marketAfter(startMarket, pos);
+  const market = marketAfter(startMarket, pos, trend);
   let fee = 0;
   let bargain = 0;
   switch (sq.kind) {
@@ -169,6 +172,7 @@ function land(
       break;
     case "corner":
       fee = BROKER_FEE_PER_SHARE * STOCK_ORDER.reduce((n, id) => n + w.shares[id], 0);
+      if (trend) trend = trend === 1 ? -1 : 1;
       break;
     case "sellAll":
       w.cash += w.shares[sq.stock] * lowestPrice(sq.stock);
@@ -184,12 +188,12 @@ function land(
     }
   }
   if (!payFee(w, fee + toll, market)) return null;
-  return { w, market, bargain };
+  return { w, market, bargain, trend };
 }
 
 /** The bot's score for landing on `pos` (and, at depth 2, the rolls that follow). */
 function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context, toll = 0): number {
-  const after = land(start, startMarket, pos, toll);
+  const after = land(start, startMarket, pos, toll, ctx.trend);
   if (!after) return ctx.think.brokeScore(worth(start, startMarket));
   if (ctx.depth <= 1) return ctx.think.score(worth(after.w, after.market) + after.bargain);
   // Deeper: buy what it would buy here, let the opponent move the market (if it watches), then roll again.
@@ -204,7 +208,7 @@ function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context
       w.shares[sq.stock] += qty;
     }
   }
-  return nextRollValue(w, after.market, pos, { ...ctx, depth: ctx.depth - 1 });
+  return nextRollValue(w, after.market, pos, { ...ctx, depth: ctx.depth - 1, trend: after.trend });
 }
 
 interface Context {
@@ -214,6 +218,8 @@ interface Context {
   rival: Pos | null;
   /** Playing the Big Board (avenues and the Exchange). */
   big: boolean;
+  /** Bull & Bear: the trend (absent on the other boards). */
+  trend?: Trend;
 }
 
 /** A token mid-move: where it is and which way it's heading (Big Board: on an avenue, and the fees owed). */
@@ -330,19 +336,22 @@ export function plainWalk(pos: Pos, steps: number, dir: Dir, big = false): Pos {
 }
 
 /** The opponent's next roll: where the market could be after it, with the chance of each. */
-function rivalMarkets(market: number, rival: Pos | null, big: boolean): [number, number][] {
+function rivalMarkets(market: number, rival: Pos | null, big: boolean, trend?: Trend): [number, number][] {
   if (!rival) return [[market, 1]];
   const out: [number, number][] = [];
   for (let t = 2; t <= 12; t++) {
     const dir: Dir = rival.kind === "track" ? directionFor(rival.index, t) : "cw";
-    out.push([marketAfter(market, plainWalk(rival, t, dir, big)), chance(t)]);
+    out.push([marketAfter(market, plainWalk(rival, t, dir, big), trend), chance(t)]);
   }
   return out;
 }
 
 /** The value of the bot's next roll from `pos`, after the opponent has moved the market. */
 function nextRollValue(w: Wallet, market: number, pos: Pos, ctx: Context): number {
-  return rivalMarkets(market, ctx.rival, ctx.big).reduce((v, [m, c]) => v + c * rollValue(w, m, pos, ctx), 0);
+  return rivalMarkets(market, ctx.rival, ctx.big, ctx.trend).reduce(
+    (v, [m, c]) => v + c * rollValue(w, m, pos, ctx),
+    0,
+  );
 }
 
 /** Expected value to the bot of rolling from `pos` with this wallet. */
@@ -417,7 +426,7 @@ export function hardBotMove(state: GameState, think: Thinking = HARD): BotMove |
   const rival = think.watchesRival
     ? (state.players.find((q) => q.id !== p.id && q.status === "market")?.pos ?? null)
     : null;
-  const ctx: Context = { think, depth: think.depth, rival, big: state.board === "big" };
+  const ctx: Context = { think, depth: think.depth, rival, big: state.board === "big", trend: state.trend };
 
   switch (ph.t) {
     case "preRoll": {

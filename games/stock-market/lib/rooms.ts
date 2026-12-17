@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import {
   BOT_LEVELS,
+  boardOf,
   DEFAULT_TARGET,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -125,6 +126,7 @@ function parseRoom(data: DocumentData): Room {
     balancedCareers: data.balancedCareers === true,
     simultaneous: data.simultaneous === true,
     bigBoard: data.bigBoard === true,
+    bullBear: data.bullBear === true && data.bigBoard !== true,
     botLevel: BOT_LEVELS.includes(data.botLevel) ? data.botLevel : "normal",
     seats: data.seats,
     memberUids: data.memberUids,
@@ -318,6 +320,7 @@ export async function editLobby(
       ...(next.balancedCareers === undefined ? {} : { balancedCareers: next.balancedCareers }),
       ...(next.simultaneous === undefined ? {} : { simultaneous: next.simultaneous }),
       ...(next.bigBoard === undefined ? {} : { bigBoard: next.bigBoard }),
+      ...(next.bullBear === undefined ? {} : { bullBear: next.bullBear }),
       ...(next.botLevel ? { botLevel: next.botLevel } : {}),
       updatedAt: serverTimestamp(),
     });
@@ -370,7 +373,7 @@ export async function startGame(code: string): Promise<void> {
       room.startWithCash,
       room.balancedCareers,
       room.simultaneous,
-      room.bigBoard,
+      boardOf(room),
     );
     const state = beginRounds(created, d6) ?? created;
     tx.update(roomRef(code), {
@@ -521,6 +524,7 @@ export function isNewer(fresh: Room, seen: Room): boolean {
       r.balancedCareers,
       r.simultaneous,
       r.bigBoard,
+      r.bullBear,
     ]);
   return stamp(fresh) !== stamp(seen);
 }

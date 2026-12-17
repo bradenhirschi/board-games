@@ -19,7 +19,7 @@ function bigGame(pos: Pos, cash = 1000): GameState {
     true,
     false,
     false,
-    true,
+    "big",
   );
   s.players = s.players.map((p, i) => ({
     ...p,
@@ -173,7 +173,7 @@ describe("Big Board", () => {
         false,
         false,
         false,
-        true,
+        "big",
       );
       let seed = 3;
       const d6 = () => 1 + ((seed = (seed * 16807) % 2147483647) % 6);

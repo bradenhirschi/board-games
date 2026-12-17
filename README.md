@@ -53,6 +53,22 @@ plus two avenues across the middle, from START to START, crossing at **the Excha
 - Bots choose ways by where each one lands (easy bots at random). Works in local, online and simultaneous
   games; not in ranked games yet.
 
+**Bull & Bear** (the third **Board** choice): the classic ring, rearranged so that buying low and selling high
+matters more than looping shareholders' meetings (`marketMove` and `laneSplit` in
+`games/stock-market/lib/board.ts`, `GameState.trend`).
+
+- **Halves.** Every company square on the bull half pushes the market up and every one on the bear half
+  pushes it down, with the printed sizes tripled (`BULL_BEAR_SCALE`). The SELL ALL squares next to the corners
+  push the other way. Games start with the bottom and left sides bull; badges under the price tracker say
+  which half is which, and each square has a green or red stripe on its inner edge and its move in a pill.
+- **The trend flips** whenever someone lands on a broker-fee corner (the corners keep their printed 20).
+  In simultaneous turns the round's moves all use the trend everyone saw, and the flips happen when the
+  round ends.
+- **Smaller meetings:** every split square pays one level less (3 FOR 1 → 2, 2 FOR 1 → 1, 1 FOR 1 stays).
+- Settled with the owner after simulations: with hard bots, trading brings in about half the money (about
+  a quarter on the classic board), the market's direction can be called about 80% of the time, the stocks
+  end up about equally good, and games last about as long. Not in ranked games yet.
+
 The quotation board prices in `games/stock-market/lib/stocks.ts` are copied row for row from the playtest board.
 
 ```bash

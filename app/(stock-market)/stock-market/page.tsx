@@ -8,6 +8,7 @@ import { RankedGame, RankedHome } from "@/games/stock-market/components/Ranked";
 import StockMarketHeader from "@/games/stock-market/components/StockMarketHeader";
 import {
   DEFAULT_TARGET,
+  boardOf,
   MAX_PLAYERS,
   MIN_PLAYERS,
   playerColor,
@@ -68,6 +69,7 @@ export default function Home() {
     startWithCash: false,
     balancedCareers: false,
     bigBoard: false,
+    bullBear: false,
   });
   const [game, setGame] = useState<{ key: number; state: GameState } | null>(null);
   const [rankedGame, setRankedGame] = useState<{ key: number; state: GameState } | null>(null);
@@ -152,7 +154,7 @@ export default function Home() {
         settings.startWithCash,
         settings.balancedCareers,
         false,
-        settings.bigBoard,
+        boardOf(settings),
       ),
     });
   };

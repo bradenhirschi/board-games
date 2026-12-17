@@ -176,10 +176,31 @@ export function arrowFor(index: number, dir: Dir): Arrow {
   return c1 < c0 ? "←" : "→";
 }
 
-export function marketMove(index: number): number {
+/**
+ * Bull & Bear board: which half of the ring pushes the market up. 1: the bottom and left sides
+ * (every game starts this way); -1: the top and right. Landing on a broker-fee corner flips it.
+ */
+export type Trend = 1 | -1;
+/** Bull & Bear: company squares move the market this many times as far as the printed board. */
+export const BULL_BEAR_SCALE = 3;
+
+/**
+ * How far landing on track square `index` moves the market. On the Bull & Bear board (`trend` set)
+ * every company square on the bull half pushes it up and every one on the bear half down, except the
+ * SELL ALL squares next to the corners, which push the other way; the corners are as printed.
+ */
+export function marketMove(index: number, trend?: Trend): number {
   const sq = TRACK[index];
-  return sq.kind === "start" ? 0 : sq.move;
+  if (sq.kind === "start") return 0;
+  if (trend === undefined || sq.kind === "corner") return sq.move;
+  const side = sideOf(index);
+  const half = side === "bottom" || side === "left" ? trend : -trend;
+  const size = Math.abs(sq.move);
+  return (sq.kind === "sellAll" ? -half : half) * size * BULL_BEAR_SCALE;
 }
+
+/** Bull & Bear: the sides that push the market up, for messages ("bottom and left"). */
+export const bullSides = (trend: Trend) => (trend === 1 ? "bottom and left" : "top and right");
 
 // ---- Inner board decoration: shareholders' meeting lanes & salary corners ----
 
@@ -215,11 +236,14 @@ export function laneCell(from: 0 | 1, p: number): LaneCell {
   return `in${k - 1}`;
 }
 
-/** Shares received per share owned when landing on lane position `p`. */
-export function laneSplit(laneIndex: number, from: 0 | 1, p: number): number {
+/** A split square's printed value, or one level smaller on the Bull & Bear board (3 → 2, 2 → 1, 1 → 1). */
+export const splitValue = (printed: number, bullBear = false) => (bullBear ? Math.max(1, printed - 1) : printed);
+
+/** Shares received per share owned when landing on lane position `p` (`bullBear`: the smaller splits). */
+export function laneSplit(laneIndex: number, from: 0 | 1, p: number, bullBear = false): number {
   const cell = laneCell(from, p);
   if (cell === "end0" || cell === "end1") return 1;
-  return LANES[laneIndex].splits[Number(cell.slice(2))];
+  return splitValue(LANES[laneIndex].splits[Number(cell.slice(2))], bullBear);
 }
 
 /** The lane (and which end) whose entrance is track square `index`. */

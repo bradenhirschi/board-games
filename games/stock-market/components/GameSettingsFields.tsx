@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BOT_LEVELS, BOT_LEVEL_NAMES, DEFAULT_TARGET, fmt, type BotLevel, type GameSettings } from "../lib/engine";
+import {
+  BOT_LEVELS,
+  BOT_LEVEL_NAMES,
+  DEFAULT_TARGET,
+  boardOf,
+  fmt,
+  type BotLevel,
+  type GameSettings,
+} from "../lib/engine";
 
 const TARGETS = [25_000, 50_000, DEFAULT_TARGET, 250_000];
 /** Custom winning amounts: above the $1000 everyone may start with, and short of forever. */
@@ -26,7 +34,7 @@ interface GameSettingsFieldsProps {
 }
 
 export default function GameSettingsFields({ settings, hasBots, disabled, online, onChange }: GameSettingsFieldsProps) {
-  const { target, botLevel, startWithCash, balancedCareers, simultaneous = false, bigBoard = false } = settings;
+  const { target, botLevel, startWithCash, balancedCareers, simultaneous = false } = settings;
   // "Custom…" stays picked while its amount is being typed, even if that matches a preset.
   const [customPicked, setCustomPicked] = useState(false);
   const custom = customPicked || !TARGETS.includes(target);
@@ -71,12 +79,16 @@ export default function GameSettingsFields({ settings, hasBots, disabled, online
       <label className="setup-target">
         <span>Board</span>
         <select
-          value={bigBoard ? "big" : "classic"}
+          value={boardOf(settings)}
           disabled={disabled}
-          onChange={(event) => onChange({ bigBoard: event.currentTarget.value === "big" })}
+          onChange={(event) => {
+            const board = event.currentTarget.value;
+            onChange({ bigBoard: board === "big", bullBear: board === "bullbear" });
+          }}
         >
           <option value="classic">Classic</option>
           <option value="big">Big Board (avenues)</option>
+          <option value="bullbear">Bull &amp; Bear (big swings)</option>
         </select>
       </label>
       <button

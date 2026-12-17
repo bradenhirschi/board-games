@@ -84,6 +84,7 @@ service cloud.firestore {
         && request.resource.data.get('balancedCareers', false) is bool
         && request.resource.data.get('simultaneous', false) is bool
         && request.resource.data.get('bigBoard', false) is bool
+        && request.resource.data.get('bullBear', false) is bool
         && request.resource.data.get('ranked', false) is bool
         && request.resource.data.version == 0
         && request.resource.data.memberUids == [request.auth.uid];
@@ -97,11 +98,12 @@ service cloud.firestore {
         && request.resource.data.get('balancedCareers', false) is bool
         && request.resource.data.get('simultaneous', false) is bool
         && request.resource.data.get('bigBoard', false) is bool
+        && request.resource.data.get('bullBear', false) is bool
         && (
           request.auth.uid == resource.data.hostUid
           || (
             request.resource.data.status == 'lobby'
-            && unchanged(['target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'ranked', 'rankedRatings', 'version', 'stateJson', 'replayJson', 'currentUid'])
+            && unchanged(['target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'bullBear', 'ranked', 'rankedRatings', 'version', 'stateJson', 'replayJson', 'currentUid'])
             && onlySelfJoinsOrLeaves()
           )
         );
@@ -112,7 +114,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.status == 'playing'
         && request.auth.uid in resource.data.memberUids
-        && unchanged(['code', 'hostUid', 'createdAt', 'seats', 'memberUids', 'status', 'target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'ranked', 'rankedRatings'])
+        && unchanged(['code', 'hostUid', 'createdAt', 'seats', 'memberUids', 'status', 'target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'bullBear', 'ranked', 'rankedRatings'])
         && stageTimeHonest()
         && nextVersion()
         && (
@@ -125,7 +127,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.status == 'playing'
         && request.auth.uid == resource.data.hostUid
-        && unchanged(['code', 'hostUid', 'createdAt', 'status', 'target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'ranked', 'rankedRatings'])
+        && unchanged(['code', 'hostUid', 'createdAt', 'status', 'target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'bullBear', 'ranked', 'rankedRatings'])
         && stageTimeHonest()
         && nextVersion()
         && request.resource.data.seats.size() == resource.data.seats.size()
@@ -139,8 +141,9 @@ service cloud.firestore {
         && request.resource.data.get('balancedCareers', false) is bool
         && request.resource.data.get('simultaneous', false) is bool
         && request.resource.data.get('bigBoard', false) is bool
+        && request.resource.data.get('bullBear', false) is bool
         && (
-          backToLobby(['target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'ranked'])
+          backToLobby(['target', 'botLevel', 'startWithCash', 'balancedCareers', 'simultaneous', 'bigBoard', 'bullBear', 'ranked'])
           || reopensAsOwnLobby()
         );
 

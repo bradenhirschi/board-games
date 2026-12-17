@@ -10,10 +10,12 @@ import {
   laneAtEntrance,
   laneSplit,
   marketMove,
+  bullSides,
   salaryOf,
   step as stepIndex,
   type Dir,
   type Side,
+  type Trend,
 } from "./board";
 import { avenueSquare, avenueStep, chooseWay, exchangeFee, waysAt, type Ave, type Way } from "./bigBoard";
 import type { SimulState } from "./simultaneous";
@@ -141,9 +143,17 @@ export interface GameState {
   simultaneous?: boolean;
   /** The round in progress in a simultaneous game (absent while occupations are chosen). */
   simul?: SimulState;
-  /** Which board: the classic ring, or the Big Board with crosstown avenues (older saves: classic). */
-  board?: "classic" | "big";
+  /**
+   * Which board: the classic ring, the Big Board with crosstown avenues, or Bull & Bear (older saves:
+   * classic).
+   */
+  board?: BoardKind;
+  /** Bull & Bear: which half of the ring pushes the market up (see `Trend`). Set only on that board. */
+  trend?: Trend;
 }
+
+export type BoardKind = "classic" | "big" | "bullbear";
+export const BOARD_NAMES: Record<BoardKind, string> = { classic: "Classic", big: "Big Board", bullbear: "Bull & Bear" };
 
 export type BotLevel = "easy" | "normal" | "hard";
 export const BOT_LEVELS: BotLevel[] = ["easy", "normal", "hard"];
@@ -158,7 +168,13 @@ export interface GameSettings {
   simultaneous?: boolean;
   /** The Big Board (crosstown avenues and the Exchange) instead of the classic ring. */
   bigBoard?: boolean;
+  /** The Bull & Bear board instead of the classic ring (never together with `bigBoard`). */
+  bullBear?: boolean;
 }
+
+/** The board a game's settings ask for. */
+export const boardOf = (settings: { bigBoard?: boolean; bullBear?: boolean }): BoardKind =>
+  settings.bigBoard ? "big" : settings.bullBear ? "bullbear" : "classic";
 
 export interface PlayerSetup {
   name: string;
@@ -200,7 +216,7 @@ export function newGame(
   startWithCash = false,
   balancedCareers = false,
   simultaneous = false,
-  bigBoard = false,
+  board: BoardKind = "classic",
 ): GameState {
   return {
     version: 3,
@@ -230,7 +246,8 @@ export function newGame(
     botLevel,
     balancedCareers,
     ...(simultaneous ? { simultaneous: true } : {}),
-    ...(bigBoard ? { board: "big" as const } : {}),
+    ...(board === "classic" ? {} : { board }),
+    ...(board === "bullbear" ? { trend: 1 as const } : {}),
   };
 }
 
@@ -545,7 +562,7 @@ function land(s: GameState) {
     // In a meeting: the slider doesn't move; collect a stock dividend.
     const stock = TRACK[LANES[pos.lane].entries[pos.from]];
     const id = stock.kind === "stock" ? stock.stock : null;
-    const n = laneSplit(pos.lane, pos.from, pos.p);
+    const n = laneSplit(pos.lane, pos.from, pos.p, s.board === "bullbear");
     let gained = 0;
     if (id && p.shares[id] > 0) {
       gained = p.shares[id] * n;
@@ -563,15 +580,16 @@ function land(s: GameState) {
 
   const sq = pos.kind === "avenue" ? ({ kind: "stock", ...avenueSquare(pos) } as const) : TRACK[pos.index];
   const before = s.market;
-  if (sq.kind !== "start") s.market = moveMarket(s.market, sq.move);
+  const move = landingMove(pos, s.trend);
+  if (sq.kind !== "start") s.market = moveMarket(s.market, move);
   s.lastMarketDelta = s.market - before;
   if (sq.kind !== "start") {
-    const word = sq.move > 0 ? "UP" : "DOWN";
+    const word = move > 0 ? "UP" : "DOWN";
     log(
       s,
       p.id,
-      `lands on ${posName(pos)}: market ${word} ${Math.abs(sq.move)} (${before} → ${s.market})`,
-      sq.move > 0 ? "up" : "down",
+      `lands on ${posName(pos)}: market ${word} ${Math.abs(move)} (${before} → ${s.market})`,
+      move > 0 ? "up" : "down",
       sq.kind === "corner" || sq.kind === "sellAll" ? "loss" : undefined,
     );
   } else {
@@ -582,6 +600,14 @@ function land(s: GameState) {
     case "start":
       return settle(s, toll, START_FEE, "$100 START fee", null);
     case "corner":
+      if (s.trend && s.simultaneous) {
+        // Simultaneous turns: the round's moves all use the trend everyone saw; it flips at the end.
+        log(s, p.id, "flips the trend when the round ends");
+      } else if (s.trend) {
+        // Bull & Bear: the corners flip which half of the ring pushes the market up.
+        s.trend = s.trend === 1 ? -1 : 1;
+        log(s, p.id, `flips the trend: the ${bullSides(s.trend)} sides now push the market up`);
+      }
       return settle(s, toll, BROKER_FEE_PER_SHARE * totalShares(p), "broker fee", null);
     case "sellAll": {
       const qty = p.shares[sq.stock];
@@ -656,9 +682,12 @@ function bigMove(ave: Ave | undefined, from: Side | undefined, exchangeFee: numb
   return { ...(ave ? { ave } : {}), ...(from ? { from } : {}), ...(exchangeFee ? { exchangeFee } : {}) };
 }
 
-/** How far landing on `pos` moves the market (0 for START, the Exchange and meetings). */
-export function landingMove(pos: Pos): number {
-  if (pos.kind === "track") return marketMove(pos.index);
+/**
+ * How far landing on `pos` moves the market (0 for START, the Exchange and meetings). `trend`: the
+ * Bull & Bear board's (absent on the other boards).
+ */
+export function landingMove(pos: Pos, trend?: Trend): number {
+  if (pos.kind === "track") return marketMove(pos.index, trend);
   if (pos.kind === "avenue") return avenueSquare(pos).move;
   return 0;
 }

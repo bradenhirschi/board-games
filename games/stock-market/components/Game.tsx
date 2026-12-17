@@ -433,6 +433,7 @@ export function GameView({
           rolling={!!rolling}
           balancedCareers={state.balancedCareers}
           bigBoard={state.board === "big"}
+          trend={state.trend}
           onPickStart={
             pickingStart && canAct
               ? (start) => {
