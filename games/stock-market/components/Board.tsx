@@ -250,13 +250,17 @@ function MovePill({ move }: { move: number }) {
 function TrendBadges({ trend }: { trend: Trend }) {
   const badge = (bull: boolean, where: string) => (
     <span className={`trend ${bull ? "trend-bull" : "trend-bear"}`}>
-      {bull ? "▲ BULL" : "▼ BEAR"} <small>{where}</small>
+      <span className={`trend-tri ${bull ? "" : "trend-tri-down"}`} aria-hidden />
+      <b>{bull ? "BULL" : "BEAR"}</b>
+      <small>{where}</small>
     </span>
   );
   return (
     <div className="trend-row" role="note" aria-label={`The ${bullSides(trend)} sides push the market up`}>
       {badge(trend === 1, "BOTTOM & LEFT")}
-      <span className="trend-flip">⇄ corners flip</span>
+      <span className="trend-flip">
+        <span aria-hidden>⇄</span> corners flip
+      </span>
       {badge(trend === -1, "TOP & RIGHT")}
     </div>
   );

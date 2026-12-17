@@ -4335,20 +4335,40 @@ button.link {
   justify-content: center;
   gap: 1.2cqw;
 }
+/* Each badge is a row centred on its capital letters (the text boxes are trimmed to cap height), so the
+   triangle, the word and the small label all share one middle, and the badge's padding is the same above and
+   below whatever the font. */
 .trend {
-  padding: 0.35cqw 0.8cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45cqw;
+  padding: 0.5cqw 0.8cqw;
   border-radius: 0.7cqw;
   color: #fff;
   font-size: 1.5cqw;
   font-weight: 900;
   letter-spacing: 0.04em;
+  line-height: 1;
   white-space: nowrap;
 }
+.trend b {
+  font-weight: 900;
+}
 .trend small {
-  margin-left: 0.3cqw;
+  margin-left: 0.15cqw;
   font-size: 1cqw;
   font-weight: 700;
   opacity: 0.9;
+}
+/* Drawn rather than a ▲/▼ character, so it is the height of the capitals in any font. */
+.trend-tri {
+  width: 1.2cqw;
+  height: 1.05cqw;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.trend-tri-down {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .trend-bull {
   background: #1d7a3e;
@@ -4357,11 +4377,25 @@ button.link {
   background: #b3261e;
 }
 .trend-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3cqw;
   color: var(--ink);
   font-size: 1.15cqw;
   font-weight: 800;
+  line-height: 1;
   opacity: 0.75;
   white-space: nowrap;
+}
+@supports (text-box: trim-both cap alphabetic) {
+  .trend b,
+  .trend small,
+  .trend-flip {
+    text-box: trim-both cap alphabetic;
+  }
+  .trend {
+    padding: 0.55cqw 0.8cqw;
+  }
 }
 
 /* ---------- Company squares: one grid, so rows line up along each side ---------- */
