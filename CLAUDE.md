@@ -96,7 +96,8 @@ rules, how online play works, and the file map; read it first.
   (`GameSettings.bigBoard`, room field `bigBoard`). Avenues from each START to the Exchange (`Pos` kinds
   `avenue` and `exchange`), movement in `lib/bigBoard.ts` (`avenueStep`, `waysAt`), phase `chooseWay` at
   START and the Exchange. Settled with the owner: the Exchange is mobility only (no buying there); the
-  Exchange fee (5% of net worth) is paid for stepping off START up an avenue, not for reaching the Exchange; avenues bridge over the meetings; prices are the "bars" design. Avenue squares and
+  Exchange fee (5% of net worth) is paid for stepping off START up an avenue, not for reaching the Exchange, and is the only fee at
+  START (no $100 START fee on this board); avenues bridge over the meetings; prices are the "bars" design. Avenue squares and
   the fee are first guesses to tune after playtesting. Not in ranked yet.
 - **Bull & Bear** (Stock Market board choice, README "Bull & Bear"): `GameState.board === "bullbear"`, chosen in
   setup (`GameSettings.bullBear`, room field `bullBear`; `boardOf` picks the board). `GameState.trend` says

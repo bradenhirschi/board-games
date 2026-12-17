@@ -47,6 +47,7 @@ plus two avenues across the middle, from START to START, crossing at **the Excha
 - **The Exchange fee:** stepping off START up an avenue costs 5% of net worth (`EXCHANGE_FEE_RATE`), once
   for the whole trip (going on through the Exchange and out the other side costs nothing more), charged
   when you land, together with any fee there. A turn that starts partway up an avenue owes nothing.
+  There is no $100 START fee on the Big Board: the avenue's is the only fee at START.
 - **The Exchange** is only a crossroads: landing on it moves no market and buys nothing.
 - **Prices** sit in the four boxes between the avenues, one bar per stock: the bar fills as the price climbs
   its ladder (short is cheap, full is dear), with a green or red arrow after a move. The dice move into the

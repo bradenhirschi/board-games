@@ -303,7 +303,7 @@ function TrackSquare({
     return (
       <div className={`${cls} sq-start`} style={style} {...common} aria-label={onClick ? "Start here" : undefined}>
         <div className="sq-title start-title">START</div>
-        <div className="sq-small">PAY $100 FEE</div>
+        <div className="sq-small">{bigBoard ? "AVENUE FEE 5%" : "PAY $100 FEE"}</div>
         {bigBoard ? (
           <div className="start-arrows bb-start-arrows">
             <span>{arrowFor(index, "cw")}</span>

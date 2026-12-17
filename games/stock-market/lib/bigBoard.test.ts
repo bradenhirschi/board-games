@@ -110,20 +110,23 @@ describe("Big Board", () => {
     expect(s.players[0].cash).toBe(950);
   });
 
-  it("adds the Exchange fee to a fee on the landing square", () => {
+  it("charges no START fee: the avenue's is the only fee at START", () => {
     // In from the bottom, straight across, out the top avenue and onto the top START: 4 + 4 = 8 steps.
     let s = run(
       bigGame({ kind: "track", index: BOTTOM_START }),
       { type: "roll", dice: [4, 4] },
-      {
-        type: "chooseWay",
-        way: "in",
-      },
+      { type: "chooseWay", way: "in" },
     );
     s = run(s, { type: "chooseWay", way: "top" });
     expect(s.players[0].pos).toEqual({ kind: "track", index: startOf("top") });
-    expect(s.players[0].cash).toBe(1000 - 50 - 100);
-    expect(s.phase).toMatchObject({ fee: { amount: 150, reason: "Exchange fee and START fee" } });
+    expect(s.players[0].cash).toBe(1000 - 50);
+    expect(s.phase).toMatchObject({ fee: { amount: 50, reason: "Exchange fee" } });
+    // Round the ring onto a START: nothing to pay.
+    s = run(bigGame({ kind: "track", index: BOTTOM_START - 2 }), { type: "roll", dice: [1, 1] });
+    expect(s.players[0].pos).toEqual({ kind: "track", index: BOTTOM_START });
+    expect(s.players[0].cash).toBe(1000);
+    expect(s.phase).toMatchObject({ t: "afterRoll", buy: null });
+    if (s.phase.t === "afterRoll") expect(s.phase.fee).toBeUndefined();
   });
 
   it("offers a turn onto the avenue when passing START on the ring, and both ways round coming off it", () => {
