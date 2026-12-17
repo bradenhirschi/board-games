@@ -4332,21 +4332,21 @@ button.link {
 .trend-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1cqw;
+  justify-content: center;
+  gap: 1.2cqw;
 }
 .trend {
-  padding: 0.5cqw 1.2cqw;
-  border-radius: 1cqw;
+  padding: 0.35cqw 0.8cqw;
+  border-radius: 0.7cqw;
   color: #fff;
-  font-size: 2.3cqw;
+  font-size: 1.5cqw;
   font-weight: 900;
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
 .trend small {
-  margin-left: 0.4cqw;
-  font-size: 1.5cqw;
+  margin-left: 0.3cqw;
+  font-size: 1cqw;
   font-weight: 700;
   opacity: 0.9;
 }
@@ -4358,7 +4358,7 @@ button.link {
 }
 .trend-flip {
   color: var(--ink);
-  font-size: 1.7cqw;
+  font-size: 1.15cqw;
   font-weight: 800;
   opacity: 0.75;
   white-space: nowrap;
