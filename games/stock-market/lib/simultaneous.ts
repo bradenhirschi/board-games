@@ -1,8 +1,9 @@
 import { botMove } from "./bot";
-import { CAREERS, START_SQUARES, marketMove, salaryOf } from "./board";
+import { CAREERS, START_SQUARES, TRACK, bullSides, salaryOf } from "./board";
 import {
   canRoll,
   fmt,
+  landingMove,
   mustGoToMarket,
   netWorth,
   posName,
@@ -179,6 +180,8 @@ function advance(s: GameState, seat: number) {
   for (let guard = 0; guard < 100 && !t.done; guard++) {
     if (t.phase.t === "moving") applyTo(s, seat, { type: "step" });
     else if (t.phase.t === "detour" && t.timedOut) applyTo(s, seat, { type: "detour", enter: true });
+    // Out of time at START or the Exchange: the first way offered (keep going around, if that's one).
+    else if (t.phase.t === "chooseWay" && t.timedOut) applyTo(s, seat, { type: "chooseWay", way: t.phase.ways[0] });
     else break;
   }
 }
@@ -213,7 +216,7 @@ export type SimulDecision = Action | { type: "rollDice" };
 
 /** Actions allowed in each stage (everything else belongs to the shared game or isn't a choice). */
 const SELL_ACTIONS = new Set<Action["type"]>(["sell", "setCareer", "goToMarket"]);
-const ACT_ACTIONS = new Set<Action["type"]>(["detour", "buy", "forcedSell", "goBroke", "endTurn"]);
+const ACT_ACTIONS = new Set<Action["type"]>(["detour", "chooseWay", "buy", "forcedSell", "goBroke", "endTurn"]);
 
 /** Apply `seat`'s decision without moving the round on. False if it isn't allowed now. */
 function decide(s: GameState, seat: number, d: SimulDecision, rollDie: () => number): boolean {
@@ -264,11 +267,14 @@ function finishRound(s: GameState) {
   const summary: SummaryEntry[] = [];
   const merged: LogEntry[] = [];
   let market = s.market;
+  // Bull & Bear: every landing this round moved the market by the trend everyone saw; each corner
+  // landed on flips it once the round is over.
+  let flips = 0;
   for (const seat of roundOrder(sim, n)) {
     const t = sim.turns[seat];
     const before = market;
-    const landed = t.lastLanding?.kind === "track" ? t.lastLanding.index : null;
-    if (landed !== null) market = moveMarket(market, marketMove(landed));
+    if (t.lastLanding) market = moveMarket(market, landingMove(t.lastLanding, s.trend));
+    if (s.trend && t.lastLanding?.kind === "track" && TRACK[t.lastLanding.index].kind === "corner") flips++;
     // Their own log quoted their private market; quote the real one.
     const lines = [...t.log].reverse().map((e) => ({
       ...e,
@@ -285,6 +291,14 @@ function finishRound(s: GameState) {
       where: t.player.status === "work" ? "At work" : posName(t.player.pos),
     });
     merged.push(...lines);
+  }
+  if (s.trend && flips > 0) {
+    if (flips % 2) s.trend = s.trend === 1 ? -1 : 1;
+    const text =
+      flips % 2
+        ? `The trend flips: the ${bullSides(s.trend)} sides now push the market up`
+        : `The trend flips ${flips} times: the ${bullSides(s.trend)} sides still push the market up`;
+    merged.push({ id: 0, playerId: null, text });
   }
   s.players = sim.turns.map((t) => t.player);
   s.lastMarketDelta = market - s.market;
@@ -369,6 +383,7 @@ function autoPlay(s: GameState, seat: number, rollDie: () => number) {
     const ph = t.phase;
     const p = t.player;
     if (ph.t === "detour") decide(s, seat, { type: "detour", enter: true }, rollDie);
+    else if (ph.t === "chooseWay") decide(s, seat, { type: "chooseWay", way: ph.ways[0] }, rollDie);
     else if (ph.t === "afterRoll") decide(s, seat, { type: "endTurn" }, rollDie);
     else if (ph.t === "raiseCash") {
       // Sell the biggest holding (at the lowest price) first, until the fee is covered.

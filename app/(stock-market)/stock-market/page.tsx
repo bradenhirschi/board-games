@@ -8,6 +8,7 @@ import { RankedGame, RankedHome } from "@/games/stock-market/components/Ranked";
 import StockMarketHeader from "@/games/stock-market/components/StockMarketHeader";
 import {
   DEFAULT_TARGET,
+  boardOf,
   MAX_PLAYERS,
   MIN_PLAYERS,
   playerColor,
@@ -16,12 +17,7 @@ import {
   type PlayerSetup,
   type GameSettings,
 } from "@/games/stock-market/lib/engine";
-import {
-  authErrorMessage,
-  ensureUser,
-  onlineAvailable,
-  useFirebaseUser,
-} from "@/shared/firebase";
+import { authErrorMessage, ensureUser, onlineAvailable, useFirebaseUser } from "@/shared/firebase";
 import { describeGame, localGameId, recordGame } from "@/games/stock-market/lib/history";
 import { enterRoom, isRoomCode, normalizeCode, ROOM_CODE_MAX_LENGTH } from "@/games/stock-market/lib/rooms";
 import { useStockMarketPresence, type PresenceStatus } from "@/games/stock-market/lib/presence";
@@ -72,6 +68,8 @@ export default function Home() {
     botLevel: "normal",
     startWithCash: false,
     balancedCareers: false,
+    bigBoard: false,
+    bullBear: false,
   });
   const [game, setGame] = useState<{ key: number; state: GameState } | null>(null);
   const [rankedGame, setRankedGame] = useState<{ key: number; state: GameState } | null>(null);
@@ -149,7 +147,15 @@ export default function Home() {
     const clean = players.map((p, i) => ({ ...p, name: p.name.trim() || `Player ${i + 1}` }));
     setGame({
       key: Date.now(),
-      state: newGame(clean, settings.target, settings.botLevel, settings.startWithCash, settings.balancedCareers),
+      state: newGame(
+        clean,
+        settings.target,
+        settings.botLevel,
+        settings.startWithCash,
+        settings.balancedCareers,
+        false,
+        boardOf(settings),
+      ),
     });
   };
 
@@ -176,7 +182,9 @@ export default function Home() {
     return (
       <main className="setup">
         <div className="setup-card">
-          <button type="button" className="link" onClick={() => setLocalSetup(false)}>Back to home</button>
+          <button type="button" className="link" onClick={() => setLocalSetup(false)}>
+            Back to home
+          </button>
           <h1 className="setup-logo">New local game</h1>
           <form
             onSubmit={(e) => {
@@ -227,10 +235,7 @@ export default function Home() {
                   type="button"
                   className="link"
                   onClick={() =>
-                    setPlayers([
-                      ...players,
-                      { name: `Bot ${players.filter((p) => p.isBot).length + 1}`, isBot: true },
-                    ])
+                    setPlayers([...players, { name: `Bot ${players.filter((p) => p.isBot).length + 1}`, isBot: true }])
                   }
                 >
                   + Add bot
@@ -298,9 +303,7 @@ export default function Home() {
 
         {tabs}
 
-        {tab === "online" && onlineAvailable && (
-          <OnlineStart name={name} onOpenRoom={openRoom} />
-        )}
+        {tab === "online" && onlineAvailable && <OnlineStart name={name} onOpenRoom={openRoom} />}
 
         {tab === "local" && (
           <section className="local-start">
@@ -344,7 +347,11 @@ export default function Home() {
               <ul>
                 {onlinePlayers.map((player) => (
                   <li key={player.uid}>
-                    <span><b aria-hidden="true">{player.name.charAt(0).toUpperCase()}</b>{player.name}{player.uid === user?.uid && " (you)"}</span>
+                    <span>
+                      <b aria-hidden="true">{player.name.charAt(0).toUpperCase()}</b>
+                      {player.name}
+                      {player.uid === user?.uid && " (you)"}
+                    </span>
                     <small className="muted">{PRESENCE_LABELS[player.status]}</small>
                   </li>
                 ))}
@@ -399,7 +406,9 @@ function OnlineStart({ name, onOpenRoom }: { name: string; onOpenRoom: (code: st
           void join();
         }}
       >
-        <label className="home-label" htmlFor={codeId}>Room code</label>
+        <label className="home-label" htmlFor={codeId}>
+          Room code
+        </label>
         <div className="join-form">
           <input
             id={codeId}
@@ -412,11 +421,19 @@ function OnlineStart({ name, onOpenRoom }: { name: string; onOpenRoom: (code: st
             aria-describedby={`${codeId}-hint`}
             onChange={(e) => setCode(normalizeCode(e.target.value))}
           />
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Joining…" : "Join"}</button>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Joining…" : "Join"}
+          </button>
         </div>
-        <small className="muted" id={`${codeId}-hint`}>Pick a code to open a room, or enter the code your friends are using.</small>
+        <small className="muted" id={`${codeId}-hint`}>
+          Pick a code to open a room, or enter the code your friends are using.
+        </small>
       </form>
-      {error && <p className="hint bad" role="alert">{error}</p>}
+      {error && (
+        <p className="hint bad" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

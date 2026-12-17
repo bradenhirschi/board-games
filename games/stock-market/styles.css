@@ -4058,3 +4058,408 @@ button.link {
   margin: 0;
   font-size: 13.5px;
 }
+
+/* ---------- Big Board: avenues, the Exchange, price bars ---------- */
+.bb-start-arrows {
+  gap: 0.5cqw;
+  font-size: 1.3cqw;
+}
+/* The bridge from START over the meeting: two rails, the meeting showing through. */
+.bb-bridge {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.bb-bridge-v {
+  margin: 0 0.9cqw;
+  border-left: 0.35cqw solid var(--line);
+  border-right: 0.35cqw solid var(--line);
+  background: repeating-linear-gradient(to bottom, rgb(31 58 48 / 0.16) 0 0.5cqw, transparent 0.5cqw 1cqw);
+}
+.bb-bridge-h {
+  margin: 0.9cqw 0;
+  border-top: 0.35cqw solid var(--line);
+  border-bottom: 0.35cqw solid var(--line);
+  background: repeating-linear-gradient(to right, rgb(31 58 48 / 0.16) 0 0.5cqw, transparent 0.5cqw 1cqw);
+}
+.bb-lane-label {
+  justify-content: space-around;
+}
+.board .bb-avenue {
+  justify-content: center;
+  gap: 0.15cqw;
+  padding: 0.2cqw 0.1cqw;
+  border-width: 0.15cqw;
+}
+.bb-av-div {
+  font-size: 0.6cqw;
+  opacity: 0.9;
+}
+.bb-av-name {
+  font-size: 0.72cqw;
+  font-weight: 900;
+  line-height: 1;
+  hyphens: manual;
+}
+.bb-av-move {
+  font-size: 0.62cqw;
+  white-space: nowrap;
+}
+.bb-av-arrow {
+  font-size: 1cqw;
+}
+.board .bb-exchange {
+  justify-content: center;
+  gap: 0.1cqw;
+  background: var(--accent);
+  color: var(--header-ink);
+  border: 0.3cqw solid var(--line);
+  border-radius: 0.6cqw;
+  z-index: 1;
+  box-shadow: 0 0 0 0.35cqw var(--paper), 0 0 0 0.6cqw var(--accent);
+}
+.bb-x-title {
+  font-size: 0.68cqw;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.bb-x-arrows {
+  font-size: 1.9cqw;
+  line-height: 1;
+}
+.bb-x-rule {
+  font-size: 0.5cqw;
+  opacity: 0.85;
+}
+
+/* The four boxes between the avenues hold the price bars. */
+.bb-quad {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1cqw;
+  padding: 0.6cqw 1.2cqw;
+  min-width: 0;
+}
+/* A bar in the stock's colour, filled as far as the price is up its ladder (short = cheap, full = dear). */
+.bb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6cqw;
+  min-width: 0;
+  padding: 0.5cqw 0.7cqw;
+  border-radius: 0.5cqw;
+  color: var(--ink);
+  line-height: 1;
+  background:
+    linear-gradient(to right, var(--c) var(--fill), transparent var(--fill)),
+    color-mix(in srgb, var(--c) 18%, transparent);
+  transition: background 0.6s;
+}
+.bb-bar-name {
+  min-width: 0;
+  font-size: 1.05cqw;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.bb-bar-price {
+  display: flex;
+  align-items: center;
+  gap: 0.3cqw;
+  font-size: 2.3cqw;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.bb-bar-change {
+  font-size: 1.1cqw;
+}
+.bb-bar-change.up {
+  color: var(--up);
+}
+.bb-bar-change.down {
+  color: var(--down);
+}
+
+/* The dice sit in the turn card (the middle of the board is taken by the avenues). */
+.bb-turn-dice {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.turn .bb-turn-dice .die {
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.turn .bb-turn-dice .die .pip::after {
+  width: 5px;
+  height: 5px;
+}
+.turn-heading:has(.bb-turn-dice) {
+  display: flex;
+  align-items: center;
+}
+
+/* Choosing a way at START or the Exchange */
+.way-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.btn.way-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px;
+  min-width: 0;
+  min-height: 58px;
+  text-align: left;
+  line-height: 1.15;
+}
+.way-arrow {
+  flex: none;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+.way-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.way-where {
+  font-size: 13px;
+  font-weight: 700;
+}
+.way-fee {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--down);
+}
+@media (min-width: 901px) {
+  /* Wide screens have their own dice panel beside the turn card. */
+  .bb-turn-dice {
+    display: none;
+  }
+  .btn.way-btn {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .way-text {
+    align-items: center;
+  }
+}
+
+/* ---------- Bull & Bear board ---------- */
+
+/* Each square's market move sits in a white pill, green when it pushes the market up, red when down. */
+.bb-up {
+  --mv: #1d7a3e;
+}
+.bb-down {
+  --mv: #b3261e;
+}
+.bb-up .sq-move,
+.bb-down .sq-move {
+  font-size: 1cqw;
+}
+.sq .mv {
+  display: inline-block;
+  padding: 0.2cqw 0.45cqw 0.15cqw;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mv);
+  box-shadow: 0 0 0 0.1cqw rgb(0 0 0 / 0.18);
+  font-size: 1.05cqw;
+  font-weight: 800;
+  line-height: 1;
+}
+/* Trim the text box to the digits, so they sit in the middle of the pill whatever the font. */
+@supports (text-box: trim-both cap alphabetic) {
+  .sq .mv {
+    padding: 0.3cqw 0.45cqw;
+    text-box: trim-both cap alphabetic;
+  }
+}
+/* A stripe on each square's inner edge, so the bull and bear halves read at a glance. */
+.bb-up::after,
+.bb-down::after {
+  content: "";
+  position: absolute;
+  background: var(--mv);
+  pointer-events: none;
+}
+.sq-bottom.bb-up::after,
+.sq-bottom.bb-down::after {
+  inset: 0 0 auto;
+  height: 1.1cqw;
+}
+.sq-top.bb-up::after,
+.sq-top.bb-down::after {
+  inset: auto 0 0;
+  height: 1.1cqw;
+}
+.sq-left.bb-up::after,
+.sq-left.bb-down::after {
+  inset: 0 0 0 auto;
+  width: 1.1cqw;
+}
+.sq-right.bb-up::after,
+.sq-right.bb-down::after {
+  inset: 0 auto 0 0;
+  width: 1.1cqw;
+}
+.sq-corner.bb-up::after,
+.sq-corner.bb-down::after {
+  display: none;
+}
+.corner-flip {
+  color: #7a4a00;
+}
+
+/* Under the price tracker: which half is bull and which is bear. */
+.trend-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
+}
+/* Each badge is a row centred on its capital letters (the text boxes are trimmed to cap height), so the
+   triangle, the word and the small label all share one middle, and the badge's padding is the same above and
+   below whatever the font. */
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45cqw;
+  padding: 0.5cqw 0.8cqw;
+  border-radius: 0.7cqw;
+  color: #fff;
+  font-size: 1.5cqw;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.trend b {
+  font-weight: 900;
+}
+.trend small {
+  margin-left: 0.15cqw;
+  font-size: 1cqw;
+  font-weight: 700;
+  opacity: 0.9;
+}
+/* Drawn rather than a ▲/▼ character, so it is the height of the capitals in any font. */
+.trend-tri {
+  width: 1.2cqw;
+  height: 1.05cqw;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.trend-tri-down {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.trend-bull {
+  background: #1d7a3e;
+}
+.trend-bear {
+  background: #b3261e;
+}
+.trend-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3cqw;
+  color: var(--ink);
+  font-size: 1.15cqw;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+@supports (text-box: trim-both cap alphabetic) {
+  .trend b,
+  .trend small,
+  .trend-flip {
+    text-box: trim-both cap alphabetic;
+  }
+  .trend {
+    padding: 0.55cqw 0.8cqw;
+  }
+}
+
+/* ---------- Company squares: one grid, so rows line up along each side ---------- */
+
+/* Label and name from the top; the note (price or limit) and the move from the bottom. */
+.board .sq-co {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.15cqw;
+}
+.sq-co .sq-label {
+  grid-row: 1;
+}
+.sq-co .sq-title {
+  grid-row: 2;
+  line-height: 1.05;
+}
+.sq-co .sq-note {
+  grid-row: 4;
+}
+.sq-co .sq-move {
+  grid-row: 5;
+}
+/* "AT $15/SH" and "LIMIT 1 SHARE": one style. */
+.sq-note {
+  font-size: 0.6cqw;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+/* Every company square keeps the same room on its inner edge (for the meeting entrance tab and the
+   Bull & Bear stripe), whether or not it has one. */
+.board .sq-co.sq-bottom {
+  padding-top: 1.45cqw;
+}
+.board .sq-co.sq-top {
+  padding-bottom: 1.45cqw;
+}
+.board .sq-co.sq-left {
+  padding-right: 1.45cqw;
+}
+.board .sq-co.sq-right {
+  padding-left: 1.45cqw;
+}
+/* Corners keep their move at the bottom, in line with the squares beside them (the top corners leave the
+   same inner-edge room as the top row). */
+.board .sq-corner .corner-pay,
+.board .sq-corner .sq-move {
+  margin-top: auto;
+}
+.board .sq-corner-top {
+  padding-bottom: 1.45cqw;
+}
+/* The direction arrow and the market move, centred on one line. */
+.sq-move {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3cqw;
+  line-height: 1;
+}
+.sq-move .sq-arrow {
+  line-height: 1;
+}

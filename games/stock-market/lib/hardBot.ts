@@ -11,10 +11,14 @@ import {
   laneSplit,
   step,
   type Dir,
+  type Side,
+  type Trend,
 } from "./board";
+import { avenueSquare, avenueStep, chooseWay, exchangeFee, waysAt, type Ave, type Way } from "./bigBoard";
 import {
   BROKER_FEE_PER_SHARE,
   START_FEE,
+  landingMove,
   mustGoToMarket,
   netWorth,
   totalShares,
@@ -128,26 +132,38 @@ function payFee(w: Wallet, fee: number, market: number): boolean {
   return true;
 }
 
-/** Where the market goes when a player lands on `pos`. */
-function marketAfter(market: number, pos: Pos): number {
-  if (pos.kind === "lane") return market;
-  const sq = TRACK[pos.index];
-  return sq.kind === "start" ? market : moveMarket(market, sq.move);
+/** Where the market goes when a player lands on `pos` (`trend`: the Bull & Bear board's). */
+function marketAfter(market: number, pos: Pos, trend?: Trend): number {
+  return moveMarket(market, landingMove(pos, trend));
+}
+
+/** The wallet's worth at board prices (what the Exchange fee is charged on). */
+function boardWorth(w: Wallet, market: number): number {
+  return STOCK_ORDER.reduce((v, id) => v + w.shares[id] * priceAt(id, market), w.cash);
 }
 
 /**
- * The wallet after landing on `pos`: splits, fees, SELL ALL and dividends, and the market there.
- * `bargain` is what buying all it can afford there would add to its worth. Null: it goes broke.
+ * The wallet after landing on `pos`: splits, fees, SELL ALL and dividends, the market there, and
+ * (Bull & Bear) the trend after it. `bargain` is what buying all it can afford there would add to
+ * its worth. Null: it goes broke.
  */
-function land(start: Wallet, startMarket: number, pos: Pos): { w: Wallet; market: number; bargain: number } | null {
+function land(
+  start: Wallet,
+  startMarket: number,
+  pos: Pos,
+  toll = 0,
+  trend?: Trend,
+): { w: Wallet; market: number; bargain: number; trend?: Trend } | null {
   const w: Wallet = { cash: start.cash, shares: { ...start.shares } };
-  if (pos.kind === "lane") {
-    const id = entranceStock(LANES[pos.lane].entries[pos.from]);
-    if (id) w.shares[id] *= 1 + laneSplit(pos.lane, pos.from, pos.p);
-    return { w, market: startMarket, bargain: 0 };
+  if (pos.kind === "lane" || pos.kind === "exchange") {
+    if (pos.kind === "lane") {
+      const id = entranceStock(LANES[pos.lane].entries[pos.from]);
+      if (id) w.shares[id] *= 1 + laneSplit(pos.lane, pos.from, pos.p, trend !== undefined);
+    }
+    return payFee(w, toll, startMarket) ? { w, market: startMarket, bargain: 0, trend } : null;
   }
-  const sq = TRACK[pos.index];
-  const market = marketAfter(startMarket, pos);
+  const sq = pos.kind === "avenue" ? ({ kind: "stock", ...avenueSquare(pos) } as const) : TRACK[pos.index];
+  const market = marketAfter(startMarket, pos, trend);
   let fee = 0;
   let bargain = 0;
   switch (sq.kind) {
@@ -156,6 +172,7 @@ function land(start: Wallet, startMarket: number, pos: Pos): { w: Wallet; market
       break;
     case "corner":
       fee = BROKER_FEE_PER_SHARE * STOCK_ORDER.reduce((n, id) => n + w.shares[id], 0);
+      if (trend) trend = trend === 1 ? -1 : 1;
       break;
     case "sellAll":
       w.cash += w.shares[sq.stock] * lowestPrice(sq.stock);
@@ -165,32 +182,33 @@ function land(start: Wallet, startMarket: number, pos: Pos): { w: Wallet; market
       w.cash += w.shares[sq.stock] * sq.dividend;
       const price = priceAt(sq.stock, market);
       const affordable = Math.floor(w.cash / price);
-      bargain =
-        (sq.limitOne ? Math.min(1, affordable) : affordable) * Math.max(0, shareValue(sq.stock, market) - price);
+      const limited = "limitOne" in sq && !!sq.limitOne;
+      bargain = (limited ? Math.min(1, affordable) : affordable) * Math.max(0, shareValue(sq.stock, market) - price);
       break;
     }
   }
-  if (!payFee(w, fee, market)) return null;
-  return { w, market, bargain };
+  if (!payFee(w, fee + toll, market)) return null;
+  return { w, market, bargain, trend };
 }
 
 /** The bot's score for landing on `pos` (and, at depth 2, the rolls that follow). */
-function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context): number {
-  const after = land(start, startMarket, pos);
+function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context, toll = 0): number {
+  const after = land(start, startMarket, pos, toll, ctx.trend);
   if (!after) return ctx.think.brokeScore(worth(start, startMarket));
   if (ctx.depth <= 1) return ctx.think.score(worth(after.w, after.market) + after.bargain);
   // Deeper: buy what it would buy here, let the opponent move the market (if it watches), then roll again.
   const w = after.w;
-  if (pos.kind === "track") {
-    const sq = TRACK[pos.index];
+  if (pos.kind === "track" || pos.kind === "avenue") {
+    const sq = pos.kind === "avenue" ? ({ kind: "stock", ...avenueSquare(pos) } as const) : TRACK[pos.index];
     if (sq.kind === "stock" && shareValue(sq.stock, after.market) > priceAt(sq.stock, after.market)) {
       const price = priceAt(sq.stock, after.market);
-      const qty = sq.limitOne ? Math.min(1, Math.floor(w.cash / price)) : Math.floor(w.cash / price);
+      const limited = "limitOne" in sq && !!sq.limitOne;
+      const qty = limited ? Math.min(1, Math.floor(w.cash / price)) : Math.floor(w.cash / price);
       w.cash -= qty * price;
       w.shares[sq.stock] += qty;
     }
   }
-  return nextRollValue(w, after.market, pos, { ...ctx, depth: ctx.depth - 1 });
+  return nextRollValue(w, after.market, pos, { ...ctx, depth: ctx.depth - 1, trend: after.trend });
 }
 
 interface Context {
@@ -198,51 +216,116 @@ interface Context {
   depth: number;
   /** Where the opponent stands (for depth 2 and sized buys), or null if they're not on the board. */
   rival: Pos | null;
+  /** Playing the Big Board (avenues and the Exchange). */
+  big: boolean;
+  /** Bull & Bear: the trend (absent on the other boards). */
+  trend?: Trend;
+}
+
+/** A token mid-move: where it is and which way it's heading (Big Board: on an avenue, and the fees owed). */
+interface Walker {
+  pos: Pos;
+  dir: Dir;
+  ave?: Ave;
+  from?: Side;
+  /** Exchange fees owed so far this move. */
+  toll: number;
+}
+
+/** The heading a token starts its turn with from `pos` for a throw of `total` (before any choice). */
+function startWalker(pos: Pos, total: number): Walker {
+  const dir: Dir = pos.kind === "track" ? directionFor(pos.index, total) : "cw";
+  return { pos, dir, ave: pos.kind === "avenue" ? "in" : undefined, toll: 0 };
 }
 
 /**
  * The best landing value with `steps` still to walk, choosing at each meeting entrance whether to go
- * in. Mirrors the engine's walk: no straight turn back into the meeting just left, and a skipped
- * entrance isn't offered again on the same step.
+ * in, and (Big Board) which way to go at START and the Exchange. Mirrors the engine's walk: no straight
+ * turn back into the meeting just left, and a skipped entrance isn't offered again on the same step.
+ * `choice`: "start" at the start of a turn (START and the Exchange offer every way), "chosen" when the
+ * way from this square has just been picked.
  */
 function bestWalk(
   w: Wallet,
   market: number,
-  pos: Pos,
+  walker: Walker,
   steps: number,
-  dir: Dir,
   leftLane: number | null,
   skipAt: number | null,
   ctx: Context,
+  choice: "start" | "chosen" | null = null,
 ): number {
+  let { pos, dir, ave, from, toll } = walker;
   for (; steps > 0; steps--) {
+    if (ctx.big) {
+      const ways = choice === "chosen" ? [] : waysAt(pos, choice === "start", dir, ave, from);
+      choice = null;
+      if (ways.length) {
+        let best = -Infinity;
+        for (const way of ways) {
+          const h = chooseWay(way, dir);
+          const next = { pos, dir: h.dir, ave: h.ave, from, toll };
+          best = Math.max(best, bestWalk(w, market, next, steps, leftLane, null, ctx, "chosen"));
+        }
+        return best;
+      }
+      const next = avenueStep(pos, ave);
+      if (next) {
+        pos = next.pos;
+        ave = next.ave;
+        if (next.from) from = next.from;
+        if (pos.kind === "exchange") toll += exchangeFee(boardWorth(w, market));
+        skipAt = null;
+        continue;
+      }
+    }
     if (pos.kind === "track") {
       const entry = laneAtEntrance(pos.index);
       const stock = entranceStock(pos.index);
       if (entry && stock && w.shares[stock] > 0 && entry.lane !== leftLane && skipAt !== pos.index) {
         const inside: Pos = { kind: "lane", lane: entry.lane, from: entry.from, p: 0 };
         return Math.max(
-          bestWalk(w, market, inside, steps - 1, dir, null, null, ctx),
-          bestWalk(w, market, pos, steps, dir, null, pos.index, ctx),
+          bestWalk(w, market, { pos: inside, dir, toll }, steps - 1, null, null, ctx),
+          bestWalk(w, market, { pos, dir, ave, from, toll }, steps, null, pos.index, ctx, "chosen"),
         );
       }
       pos = { kind: "track", index: step(pos.index, dir) };
-    } else if (pos.p < LANE_LENGTH - 1) {
-      pos = { ...pos, p: pos.p + 1 };
-    } else {
-      dir = exitDirection(pos.lane, pos.from);
-      leftLane = pos.lane;
-      pos = { kind: "track", index: LANES[pos.lane].entries[1 - pos.from] };
+    } else if (pos.kind === "lane") {
+      if (pos.p < LANE_LENGTH - 1) {
+        pos = { ...pos, p: pos.p + 1 };
+      } else {
+        dir = exitDirection(pos.lane, pos.from);
+        leftLane = pos.lane;
+        pos = { kind: "track", index: LANES[pos.lane].entries[1 - pos.from] };
+      }
     }
     skipAt = null;
   }
-  return landingValue(w, market, pos, ctx);
+  return landingValue(w, market, pos, ctx, toll);
 }
 
-/** Where `steps` more steps take a player who walks past every meeting entrance (or is already inside). */
-export function plainWalk(pos: Pos, steps: number, dir: Dir): Pos {
+/**
+ * Where `steps` more steps take a player who walks past every meeting entrance (or is already
+ * inside). On the Big Board it takes the first way offered at each junction (a rough guess).
+ */
+export function plainWalk(pos: Pos, steps: number, dir: Dir, big = false): Pos {
+  let ave: Ave | undefined = pos.kind === "avenue" ? "in" : undefined;
+  let from: Side | undefined;
+  let first = true;
   for (; steps > 0; steps--) {
+    if (big) {
+      const ways = waysAt(pos, first, dir, ave, from);
+      first = false;
+      if (ways.length) ({ dir, ave } = chooseWay(ways[0], dir));
+      const next = avenueStep(pos, ave);
+      if (next) {
+        ({ pos, ave } = next);
+        if (next.from) from = next.from;
+        continue;
+      }
+    }
     if (pos.kind === "track") pos = { kind: "track", index: step(pos.index, dir) };
+    else if (pos.kind !== "lane") break;
     else if (pos.p < LANE_LENGTH - 1) pos = { ...pos, p: pos.p + 1 };
     else {
       dir = exitDirection(pos.lane, pos.from);
@@ -253,27 +336,29 @@ export function plainWalk(pos: Pos, steps: number, dir: Dir): Pos {
 }
 
 /** The opponent's next roll: where the market could be after it, with the chance of each. */
-function rivalMarkets(market: number, rival: Pos | null): [number, number][] {
+function rivalMarkets(market: number, rival: Pos | null, big: boolean, trend?: Trend): [number, number][] {
   if (!rival) return [[market, 1]];
   const out: [number, number][] = [];
   for (let t = 2; t <= 12; t++) {
     const dir: Dir = rival.kind === "track" ? directionFor(rival.index, t) : "cw";
-    out.push([marketAfter(market, plainWalk(rival, t, dir)), chance(t)]);
+    out.push([marketAfter(market, plainWalk(rival, t, dir, big), trend), chance(t)]);
   }
   return out;
 }
 
 /** The value of the bot's next roll from `pos`, after the opponent has moved the market. */
 function nextRollValue(w: Wallet, market: number, pos: Pos, ctx: Context): number {
-  return rivalMarkets(market, ctx.rival).reduce((v, [m, c]) => v + c * rollValue(w, m, pos, ctx), 0);
+  return rivalMarkets(market, ctx.rival, ctx.big, ctx.trend).reduce(
+    (v, [m, c]) => v + c * rollValue(w, m, pos, ctx),
+    0,
+  );
 }
 
 /** Expected value to the bot of rolling from `pos` with this wallet. */
 function rollValue(w: Wallet, market: number, pos: Pos, ctx: Context): number {
   let total = 0;
   for (let t = 2; t <= 12; t++) {
-    const dir: Dir = pos.kind === "track" ? directionFor(pos.index, t) : "cw";
-    total += chance(t) * bestWalk(w, market, pos, t, dir, null, null, ctx);
+    total += chance(t) * bestWalk(w, market, startWalker(pos, t), t, null, null, ctx, "start");
   }
   return total;
 }
@@ -341,7 +426,7 @@ export function hardBotMove(state: GameState, think: Thinking = HARD): BotMove |
   const rival = think.watchesRival
     ? (state.players.find((q) => q.id !== p.id && q.status === "market")?.pos ?? null)
     : null;
-  const ctx: Context = { think, depth: think.depth, rival };
+  const ctx: Context = { think, depth: think.depth, rival, big: state.board === "big", trend: state.trend };
 
   switch (ph.t) {
     case "preRoll": {
@@ -365,9 +450,15 @@ export function hardBotMove(state: GameState, think: Thinking = HARD): BotMove |
       const entry = laneAtEntrance(ph.at);
       if (!entry || !p.pos) return { type: "detour", enter: true };
       const inside: Pos = { kind: "lane", lane: entry.lane, from: entry.from, p: 0 };
-      const enter = bestWalk(p, market, inside, ph.remaining - 1, ph.dir, null, null, ctx);
-      const skip = bestWalk(p, market, p.pos, ph.remaining, ph.dir, null, ph.at, ctx);
+      const toll = ph.exchangeFee ?? 0;
+      const enter = bestWalk(p, market, { pos: inside, dir: ph.dir, toll }, ph.remaining - 1, null, null, ctx);
+      const here: Walker = { pos: p.pos, dir: ph.dir, ave: ph.ave, from: ph.from, toll };
+      const skip = bestWalk(p, market, here, ph.remaining, null, ph.at, ctx, "chosen");
       return { type: "detour", enter: enter >= skip };
+    }
+    case "chooseWay": {
+      if (!p.pos) return { type: "chooseWay", way: ph.ways[0] };
+      return { type: "chooseWay", way: bestWay(state, ctx) };
     }
     case "afterRoll": {
       const offer = ph.buy;
@@ -390,6 +481,26 @@ export function hardBotMove(state: GameState, think: Thinking = HARD): BotMove |
     default:
       return null;
   }
+}
+
+/** Big Board: the way (at START or the Exchange) whose walk lands best. */
+export function bestWay(state: GameState, ctx?: Context): Way {
+  const ph = state.phase;
+  const p = state.players[state.current];
+  if (ph.t !== "chooseWay" || !p.pos) throw new Error("not choosing a way");
+  ctx ??= { think: HARD, depth: 1, rival: null, big: true };
+  let best = -Infinity;
+  let choice = ph.ways[0];
+  for (const way of ph.ways) {
+    const h = chooseWay(way, ph.dir);
+    const walker: Walker = { pos: p.pos, dir: h.dir, ave: h.ave, from: ph.from, toll: ph.exchangeFee ?? 0 };
+    const v = bestWalk(p, state.market, walker, ph.remaining, ph.leftLane, null, ctx, "chosen");
+    if (v > best) {
+      best = v;
+      choice = way;
+    }
+  }
+  return choice;
 }
 
 /** Net worth at board prices of the player and of their richest opponent (for race-aware scoring). */

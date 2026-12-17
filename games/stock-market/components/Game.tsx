@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { botMove } from "@/games/stock-market/lib/bot";
-import { CAREERS, START_SQUARES, TRACK, arrowFor, salaryOf, sideOf } from "@/games/stock-market/lib/board";
+import {
+  AVENUES,
+  CAREERS,
+  START_SQUARES,
+  TRACK,
+  arrowFor,
+  salaryOf,
+  sideOf,
+  type Side,
+} from "@/games/stock-market/lib/board";
+import { INWARD_ARROW, SIDE_ARROW, exchangeFee, previewWay, type Way } from "@/games/stock-market/lib/bigBoard";
 import {
   canRoll,
   feeName,
@@ -15,6 +25,7 @@ import {
   type BuyOffer,
   type GameState,
   type Player,
+  type Pos,
 } from "@/games/stock-market/lib/engine";
 import { playBell, playCash, playDice, playLoss, setSoundOn, useSoundOn } from "@/games/stock-market/lib/sound";
 import { setAutoRoll, useAutoRoll } from "@/games/stock-market/lib/autoRoll";
@@ -421,6 +432,8 @@ export function GameView({
           dice={dice}
           rolling={!!rolling}
           balancedCareers={state.balancedCareers}
+          bigBoard={state.board === "big"}
+          trend={state.trend}
           onPickStart={
             pickingStart && canAct
               ? (start) => {
@@ -472,6 +485,12 @@ export function GameView({
                     ? "Your turn"
                     : `${current.name}'s turn`}
               {statusNote && <span className="status-note">{statusNote}</span>}
+              {state.board === "big" && dice && (
+                <span className="bb-turn-dice">
+                  <Die value={dice[0]} rolling={!!rolling} />
+                  <Die value={dice[1]} rolling={!!rolling} />
+                </span>
+              )}
               {simul?.headingEnd && ph.t !== "chooseCareers" && (
                 <span className="turn-heading-end">{simul.headingEnd}</span>
               )}
@@ -935,13 +954,18 @@ function PreRollControls({
   const pos = player.pos;
   const held = STOCK_ORDER.filter((id) => player.shares[id] > 0);
   let dirHint = "";
+  const big = state.board === "big";
   if (pos?.kind === "track") {
     const sq = TRACK[pos.index];
     dirHint =
       sq.kind === "start"
-        ? `odd ${arrowFor(pos.index, "cw")} · even ${arrowFor(pos.index, "ccw")}`
+        ? big
+          ? "pick your way after the roll"
+          : `odd ${arrowFor(pos.index, "cw")} · even ${arrowFor(pos.index, "ccw")}`
         : `you'll move ${arrowFor(pos.index, sq.dir)}`;
-  } else if (pos) dirHint = "continuing through the meeting";
+  } else if (pos?.kind === "avenue") dirHint = `you'll move ${INWARD_ARROW[pos.side]} toward the Exchange`;
+  else if (pos?.kind === "exchange") dirHint = "pick your way after the roll";
+  else if (pos) dirHint = "continuing through the meeting";
   return (
     <div className="controls">
       {note || (
@@ -974,6 +998,83 @@ function PreRollControls({
       {/* Hidden rather than removed while it can't roll, so nothing below moves. */}
       <div className="muted small" style={off ? { visibility: "hidden" } : undefined}>
         Space / Enter also rolls
+      </div>
+    </div>
+  );
+}
+
+/** A short name for a square, to fit a way button ("Western Publ.", "Sell All Maytag", "Broker Fee"). */
+function placeName(pos: Pos): string {
+  const short = (id: StockId) =>
+    STOCKS[id].short
+      .replace(/\u00AD/g, "")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  if (pos.kind === "avenue") return short(AVENUES[pos.side][pos.k].stock);
+  if (pos.kind === "track") {
+    const sq = TRACK[pos.index];
+    if (sq.kind === "stock") return short(sq.stock);
+    if (sq.kind === "sellAll") return `Sell All ${short(sq.stock)}`;
+  }
+  return posName(pos).replace(/^the /, "");
+}
+
+/** Big Board: at START or the Exchange, pick which way to go, seeing where each way leads and what it costs. */
+function WayChoice({
+  state,
+  pos,
+  disabled,
+  dispatch,
+}: {
+  state: GameState;
+  pos: Pos;
+  disabled: boolean;
+  dispatch: (a: Parameters<typeof reducer>[1]) => void;
+}) {
+  const ph = state.phase;
+  if (ph.t !== "chooseWay") return null;
+  const player = state.players[state.current];
+  const fee = exchangeFee(netWorth(player, state.market));
+  const arrow = (way: Way) =>
+    way === "cw" || way === "ccw"
+      ? pos.kind === "track"
+        ? arrowFor(pos.index, way)
+        : ""
+      : way === "in"
+        ? pos.kind === "track"
+          ? INWARD_ARROW[sideOf(pos.index) as Side]
+          : ""
+        : SIDE_ARROW[way];
+  const owed = ph.exchangeFee ?? 0;
+  return (
+    <div className="controls">
+      <p className="hint">
+        Which way? {ph.remaining} {ph.remaining === 1 ? "step" : "steps"} to go
+        {owed > 0 && <span className="muted"> · ${fmt(owed)} Exchange fee due</span>}
+      </p>
+      <div className="way-row">
+        {ph.ways.map((way) => {
+          const go = previewWay(pos, way, ph.dir, ph.remaining, ph.from);
+          const where = go.junction
+            ? go.end.kind === "exchange"
+              ? "Exchange"
+              : "START, then pick"
+            : placeName(go.end);
+          return (
+            <button
+              key={way}
+              className="btn way-btn"
+              disabled={disabled}
+              onClick={() => dispatch({ type: "chooseWay", way })}
+            >
+              <span className="way-arrow">{arrow(way)}</span>
+              <span className="way-text">
+                <span className="way-where">{where}</span>
+                {go.exchange && <span className="way-fee">${fmt(fee)} fee</span>}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -1036,6 +1137,10 @@ function TurnControls({
         </div>
       </div>
     );
+  }
+
+  if (ph.t === "chooseWay" && player.pos) {
+    return <WayChoice state={state} pos={player.pos} disabled={disabled} dispatch={dispatch} />;
   }
 
   if (ph.t === "afterRoll") {

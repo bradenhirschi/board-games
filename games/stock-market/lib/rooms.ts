@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import {
   BOT_LEVELS,
+  boardOf,
   DEFAULT_TARGET,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -78,9 +79,7 @@ const ROOM_CODE_MIN_LENGTH = 3;
 export const ROOM_CODE_MAX_LENGTH = 1500;
 
 export function normalizeCode(input: string): string {
-  return input
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
+  return input.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 export function isRoomCode(code: string): boolean {
@@ -126,6 +125,8 @@ function parseRoom(data: DocumentData): Room {
     startWithCash: data.startWithCash === true,
     balancedCareers: data.balancedCareers === true,
     simultaneous: data.simultaneous === true,
+    bigBoard: data.bigBoard === true,
+    bullBear: data.bullBear === true && data.bigBoard !== true,
     botLevel: BOT_LEVELS.includes(data.botLevel) ? data.botLevel : "normal",
     seats: data.seats,
     memberUids: data.memberUids,
@@ -318,6 +319,8 @@ export async function editLobby(
       ...(next.startWithCash === undefined ? {} : { startWithCash: next.startWithCash }),
       ...(next.balancedCareers === undefined ? {} : { balancedCareers: next.balancedCareers }),
       ...(next.simultaneous === undefined ? {} : { simultaneous: next.simultaneous }),
+      ...(next.bigBoard === undefined ? {} : { bigBoard: next.bigBoard }),
+      ...(next.bullBear === undefined ? {} : { bullBear: next.bullBear }),
       ...(next.botLevel ? { botLevel: next.botLevel } : {}),
       updatedAt: serverTimestamp(),
     });
@@ -370,6 +373,7 @@ export async function startGame(code: string): Promise<void> {
       room.startWithCash,
       room.balancedCareers,
       room.simultaneous,
+      boardOf(room),
     );
     const state = beginRounds(created, d6) ?? created;
     tx.update(roomRef(code), {
@@ -447,7 +451,9 @@ export async function kickPlayer(code: string, hostUid: string, seat: number): P
     if (room.status !== "playing" || !room.state || room.hostUid !== hostUid) return null;
     if (!kicked?.uid || kicked.uid === hostUid) return null;
     const simul = room.state.simul ? simulReplaceWithBot(room.state, seat, d6) : null;
-    const move = simul ? { state: simul, actions: [] } : resolve(room.state, { type: "replaceWithBot", playerId: seat });
+    const move = simul
+      ? { state: simul, actions: [] }
+      : resolve(room.state, { type: "replaceWithBot", playerId: seat });
     if (!move) return null;
     const newStage = !!move.state.simul && stageKey(move.state) !== stageKey(room.state);
     const seats = room.seats.map((s, i) => (i === seat ? { uid: null, name: s.name, isBot: true } : s));
@@ -509,6 +515,16 @@ export function isNewer(fresh: Room, seen: Room): boolean {
   if (fresh.status !== "lobby") return false;
   // Lobby edits (seats, settings) don't bump the version.
   const stamp = (r: Room) =>
-    JSON.stringify([r.status, r.seats, r.target, r.botLevel, r.startWithCash, r.balancedCareers, r.simultaneous]);
+    JSON.stringify([
+      r.status,
+      r.seats,
+      r.target,
+      r.botLevel,
+      r.startWithCash,
+      r.balancedCareers,
+      r.simultaneous,
+      r.bigBoard,
+      r.bullBear,
+    ]);
   return stamp(fresh) !== stamp(seen);
 }

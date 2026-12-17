@@ -262,7 +262,7 @@ describe("players leaving", () => {
 });
 
 describe("whole games", () => {
-  it("bots and timeouts play simultaneous games to the end", () => {
+  it("bots and timeouts play simultaneous games to the end, on both boards", () => {
     for (let g = 0; g < 20; g++) {
       const setup = [
         { name: "A", isBot: false },
@@ -270,7 +270,8 @@ describe("whole games", () => {
         { name: "C", isBot: false },
         { name: "D", isBot: true },
       ];
-      let s = beginRounds(newGame(setup, 25_000, BOT_LEVELS[g % BOT_LEVELS.length], true, false, true), d6)!;
+      const board = (["classic", "big", "bullbear"] as const)[g % 3];
+      let s = beginRounds(newGame(setup, 25_000, BOT_LEVELS[g % BOT_LEVELS.length], true, false, true, board), d6)!;
       for (let step = 0; step < 20_000 && s.phase.t !== "gameOver"; step++) {
         const seat = waitingOn(s).find((i) => !s.players[i].isBot);
         if (seat === undefined) throw new Error("stuck waiting on bots");

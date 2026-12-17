@@ -176,10 +176,31 @@ export function arrowFor(index: number, dir: Dir): Arrow {
   return c1 < c0 ? "←" : "→";
 }
 
-export function marketMove(index: number): number {
+/**
+ * Bull & Bear board: which half of the ring pushes the market up. 1: the bottom and left sides
+ * (every game starts this way); -1: the top and right. Landing on a broker-fee corner flips it.
+ */
+export type Trend = 1 | -1;
+/** Bull & Bear: company squares move the market this many times as far as the printed board. */
+export const BULL_BEAR_SCALE = 3;
+
+/**
+ * How far landing on track square `index` moves the market. On the Bull & Bear board (`trend` set)
+ * every company square on the bull half pushes it up and every one on the bear half down, except the
+ * SELL ALL squares next to the corners, which push the other way; the corners are as printed.
+ */
+export function marketMove(index: number, trend?: Trend): number {
   const sq = TRACK[index];
-  return sq.kind === "start" ? 0 : sq.move;
+  if (sq.kind === "start") return 0;
+  if (trend === undefined || sq.kind === "corner") return sq.move;
+  const side = sideOf(index);
+  const half = side === "bottom" || side === "left" ? trend : -trend;
+  const size = Math.abs(sq.move);
+  return (sq.kind === "sellAll" ? -half : half) * size * BULL_BEAR_SCALE;
 }
+
+/** Bull & Bear: the sides that push the market up, for messages ("bottom and left"). */
+export const bullSides = (trend: Trend) => (trend === 1 ? "bottom and left" : "top and right");
 
 // ---- Inner board decoration: shareholders' meeting lanes & salary corners ----
 
@@ -215,11 +236,14 @@ export function laneCell(from: 0 | 1, p: number): LaneCell {
   return `in${k - 1}`;
 }
 
-/** Shares received per share owned when landing on lane position `p`. */
-export function laneSplit(laneIndex: number, from: 0 | 1, p: number): number {
+/** A split square's printed value, or one level smaller on the Bull & Bear board (3 → 2, 2 → 1, 1 → 1). */
+export const splitValue = (printed: number, bullBear = false) => (bullBear ? Math.max(1, printed - 1) : printed);
+
+/** Shares received per share owned when landing on lane position `p` (`bullBear`: the smaller splits). */
+export function laneSplit(laneIndex: number, from: 0 | 1, p: number, bullBear = false): number {
   const cell = laneCell(from, p);
   if (cell === "end0" || cell === "end1") return 1;
-  return LANES[laneIndex].splits[Number(cell.slice(2))];
+  return splitValue(LANES[laneIndex].splits[Number(cell.slice(2))], bullBear);
 }
 
 /** The lane (and which end) whose entrance is track square `index`. */
@@ -270,3 +294,39 @@ export const CAREERS: Career[] = [
 /** What an occupation pays, with or without the "Balanced Occupations" setting. */
 export const salaryOf = (career: Career, balanced: boolean | undefined) =>
   balanced ? career.balancedSalary : career.salary;
+
+// ---- Big Board: crosstown avenues ----
+
+/** A company square on an avenue (no LIMIT or SELL ALL squares there). */
+export interface AvenueSquare {
+  stock: StockId;
+  dividend: number;
+  move: number;
+}
+
+/**
+ * The four avenue arms, each listed from its START inward to the Exchange (first guess, for
+ * the owner to correct). Every arrow on an avenue points to the Exchange.
+ */
+export const AVENUES: Record<Side, AvenueSquare[]> = {
+  top: [
+    { stock: "AMMO", dividend: DIVIDEND.AMMO, move: -1 },
+    { stock: "WOOL", dividend: DIVIDEND.WOOL, move: 2 },
+    { stock: "ALCOA", dividend: DIVIDEND.ALCOA, move: -3 },
+  ],
+  right: [
+    { stock: "ISHOE", dividend: DIVIDEND.ISHOE, move: 1 },
+    { stock: "WPUB", dividend: DIVIDEND.WPUB, move: -2 },
+    { stock: "CASE", dividend: DIVIDEND.CASE, move: 3 },
+  ],
+  bottom: [
+    { stock: "WPUB", dividend: DIVIDEND.WPUB, move: 1 },
+    { stock: "ALCOA", dividend: DIVIDEND.ALCOA, move: -2 },
+    { stock: "MAYTAG", dividend: DIVIDEND.MAYTAG, move: 3 },
+  ],
+  left: [
+    { stock: "GMILLS", dividend: DIVIDEND.GMILLS, move: -1 },
+    { stock: "AMMO", dividend: DIVIDEND.AMMO, move: 2 },
+    { stock: "WOOL", dividend: DIVIDEND.WOOL, move: -3 },
+  ],
+};

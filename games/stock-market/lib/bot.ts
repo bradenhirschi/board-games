@@ -9,7 +9,7 @@ import {
   type BotLevel,
   type GameState,
 } from "./engine";
-import { hardBotMove } from "./hardBot";
+import { bestWay, hardBotMove } from "./hardBot";
 import { rankedBotMove } from "./rankedBots";
 import { STOCK_ORDER, lowestPrice, pricePosition } from "./stocks";
 
@@ -56,6 +56,12 @@ const STYLES: Record<Exclude<BotLevel, "hard">, Style> = {
 };
 
 export function botMove(state: GameState): BotMove | null {
+  // Big Board: which way to go at START or the Exchange. Easy bots pick at random; the rest look
+  // at where each way lands.
+  if (state.phase.t === "chooseWay") {
+    const easy = !state.rankedBot && state.botLevel === "easy";
+    return { type: "chooseWay", way: easy ? pick(state.phase.ways) : bestWay(state) };
+  }
   if (state.rankedBot) return rankedBotMove(state, state.rankedBot);
   const level = state.botLevel ?? "normal";
   if (level === "hard") return hardBotMove(state);

@@ -2,6 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import {
+  AVENUES,
   CAREERS,
   salaryOf,
   GRID,
@@ -9,15 +10,29 @@ import {
   TRACK,
   TRACK_LENGTH,
   arrowFor,
+  bullSides,
   gridPos,
   laneCell,
+  marketMove,
   sideOf,
+  splitValue,
   type Career,
   type Lane,
   type Side,
+  type Trend,
 } from "@/games/stock-market/lib/board";
 import type { Player, Pos } from "@/games/stock-market/lib/engine";
-import { STOCKS, lowestPrice } from "@/games/stock-market/lib/stocks";
+import {
+  FALLERS,
+  MARKET_MAX,
+  MARKET_MIN,
+  RISERS,
+  STOCKS,
+  lowestPrice,
+  priceAt,
+  pricePosition,
+  type StockId,
+} from "@/games/stock-market/lib/stocks";
 import PriceTracker from "./PriceTracker";
 import { Die } from "./Dice";
 
@@ -35,6 +50,10 @@ interface BoardProps {
   rolling?: boolean;
   /** The "Balanced Occupations" salaries are in play. */
   balancedCareers?: boolean;
+  /** Big Board: crosstown avenues and the Exchange. */
+  bigBoard?: boolean;
+  /** Bull & Bear: which half of the ring pushes the market up (set only on that board). */
+  trend?: Trend;
 }
 
 const at = (row: number, col: number, rowSpan = 1, colSpan = 1): CSSProperties => ({
@@ -88,7 +107,16 @@ const FIELD_LINE =
 
 /** Key for any cell a token can sit on. */
 function posKey(pos: Pos): string {
-  return pos.kind === "track" ? `t${pos.index}` : `l${pos.lane}:${laneCell(pos.from, pos.p)}`;
+  switch (pos.kind) {
+    case "track":
+      return `t${pos.index}`;
+    case "lane":
+      return `l${pos.lane}:${laneCell(pos.from, pos.p)}`;
+    case "avenue":
+      return `a-${pos.side}-${pos.k}`;
+    case "exchange":
+      return "x";
+  }
 }
 
 export default function Board({
@@ -102,6 +130,8 @@ export default function Board({
   dice,
   rolling,
   balancedCareers,
+  bigBoard,
+  trend,
 }: BoardProps) {
   const byCell = new Map<string, Player[]>();
   for (const p of players) {
@@ -123,6 +153,8 @@ export default function Board({
             style={at(r, c)}
             landing={landed === `t${i}`}
             onClick={pickable ? () => onPickStart(i) : undefined}
+            bigBoard={bigBoard}
+            trend={trend}
           >
             {tokens(`t${i}`)}
           </TrackSquare>
@@ -136,7 +168,15 @@ export default function Board({
         style={{ ...at(1, 1, GRID - 2, GRID - 2), gridTemplateColumns: INNER, gridTemplateRows: INNER }}
       >
         {LANES.map((lane, l) => (
-          <MeetingLane key={lane.side} lane={lane} laneIndex={l} landed={landed} tokens={tokens} />
+          <MeetingLane
+            key={lane.side}
+            lane={lane}
+            laneIndex={l}
+            landed={landed}
+            tokens={tokens}
+            bridged={bigBoard}
+            smallerSplits={trend !== undefined}
+          />
         ))}
 
         {/* The thick black line around the inside of the track, stepping in around each meeting lane. */}
@@ -160,19 +200,33 @@ export default function Board({
           </CareerCorner>
         ))}
 
-        <div className="board-center" style={at(3, 2, 7, 9)}>
-          <div className="logo">STOCK MARKET</div>
-          <PriceTracker market={market} delta={marketDelta} />
-          <div className="logo logo-flipped" aria-hidden>
-            STOCK MARKET
-          </div>
-          {dice && (
-            <div className="board-dice">
-              <Die value={dice[0]} rolling={rolling} />
-              <Die value={dice[1]} rolling={rolling} />
+        {bigBoard ? (
+          <>
+            <Avenues tokens={tokens} />
+            {QUADRANTS.map((q) => (
+              <div key={q.key} className="bb-quad" style={at(...q.at)}>
+                {q.stocks.map((id) => (
+                  <PriceBar key={id} id={id} market={market} delta={marketDelta} />
+                ))}
+              </div>
+            ))}
+          </>
+        ) : (
+          <div className="board-center" style={at(3, 2, 7, 9)}>
+            <div className="logo">STOCK MARKET</div>
+            <PriceTracker market={market} delta={marketDelta} />
+            {trend && <TrendBadges trend={trend} />}
+            <div className="logo logo-flipped" aria-hidden>
+              STOCK MARKET
             </div>
-          )}
-        </div>
+            {dice && (
+              <div className="board-dice">
+                <Die value={dice[0]} rolling={rolling} />
+                <Die value={dice[1]} rolling={rolling} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -182,23 +236,61 @@ function moveLabel(move: number) {
   return move > 0 ? `UP ${move}` : `DOWN ${-move}`;
 }
 
+/** Bull & Bear: a square's market move, in a pill coloured by its direction. */
+function MovePill({ move }: { move: number }) {
+  return (
+    <span className="mv" aria-label={moveLabel(move)}>
+      {move > 0 ? "▲" : "▼"}
+      {Math.abs(move)}
+    </span>
+  );
+}
+
+/** Bull & Bear: which half of the ring is pushing the market up, under the price tracker. */
+function TrendBadges({ trend }: { trend: Trend }) {
+  const badge = (bull: boolean, where: string) => (
+    <span className={`trend ${bull ? "trend-bull" : "trend-bear"}`}>
+      <span className={`trend-tri ${bull ? "" : "trend-tri-down"}`} aria-hidden />
+      <b>{bull ? "BULL" : "BEAR"}</b>
+      <small>{where}</small>
+    </span>
+  );
+  return (
+    <div className="trend-row" role="note" aria-label={`The ${bullSides(trend)} sides push the market up`}>
+      {badge(trend === 1, "BOTTOM & LEFT")}
+      <span className="trend-flip">
+        <span aria-hidden>⇄</span> corners flip
+      </span>
+      {badge(trend === -1, "TOP & RIGHT")}
+    </div>
+  );
+}
+
 function TrackSquare({
   index,
   style,
   landing,
   onClick,
   children,
+  bigBoard,
+  trend,
 }: {
   index: number;
   style: CSSProperties;
   landing: boolean;
   onClick?: () => void;
   children: ReactNode;
+  bigBoard?: boolean;
+  trend?: Trend;
 }) {
   const sq = TRACK[index];
   const side = sideOf(index);
   const entry = sq.kind === "stock" && sq.entry ? `sq-entry sq-entry-${side}` : "";
-  const cls = ["sq", `sq-${side}`, entry, landing ? "sq-landing" : "", onClick ? "sq-pickable" : ""].join(" ");
+  // Bull & Bear: each square's move (and the stripe on its inner edge) shows which way it pushes.
+  const move = sq.kind === "start" ? 0 : marketMove(index, trend);
+  const bb = trend && move ? (move > 0 ? "bb-up" : "bb-down") : "";
+  const cls = ["sq", `sq-${side}`, entry, bb, landing ? "sq-landing" : "", onClick ? "sq-pickable" : ""].join(" ");
+  const moveText = trend ? <MovePill move={move} /> : moveLabel(move);
   const common = {
     "data-index": index,
     onClick,
@@ -212,14 +304,22 @@ function TrackSquare({
       <div className={`${cls} sq-start`} style={style} {...common} aria-label={onClick ? "Start here" : undefined}>
         <div className="sq-title start-title">START</div>
         <div className="sq-small">PAY $100 FEE</div>
-        <div className="start-arrows">
-          <span>
-            {arrowFor(index, "cw")} <small>ODD</small>
-          </span>
-          <span>
-            <small>EVEN</small> {arrowFor(index, "ccw")}
-          </span>
-        </div>
+        {bigBoard ? (
+          <div className="start-arrows bb-start-arrows">
+            <span>{arrowFor(index, "cw")}</span>
+            <span>{INWARD[side as Side]}</span>
+            <span>{arrowFor(index, "ccw")}</span>
+          </div>
+        ) : (
+          <div className="start-arrows">
+            <span>
+              {arrowFor(index, "cw")} <small>ODD</small>
+            </span>
+            <span>
+              <small>EVEN</small> {arrowFor(index, "ccw")}
+            </span>
+          </div>
+        )}
         {children}
       </div>
     );
@@ -227,46 +327,41 @@ function TrackSquare({
 
   if (sq.kind === "corner") {
     return (
-      <div className={`${cls} sq-corner`} style={style} {...common}>
+      <div className={`${cls} sq-corner ${gridPos(index)[0] === 0 ? "sq-corner-top" : ""}`} style={style} {...common}>
         <div className="corner-pay">PAY</div>
+        {trend && <div className="sq-small strong corner-flip">⇄ FLIP BULL/BEAR</div>}
         <div className="sq-small">BROKER FEE $10 / SHARE</div>
         <div className="sq-move">
-          <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveLabel(sq.move)}
+          <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveText}
         </div>
         {children}
       </div>
     );
   }
 
+  // Company squares (buy or SELL ALL) share one grid, so each row lines up with the squares beside it:
+  // label and name from the top, then the note and the move from the bottom.
   const stock = STOCKS[sq.stock];
-  const colors = { ...style, backgroundColor: stock.color, color: stock.ink };
-
-  if (sq.kind === "sellAll") {
-    return (
-      <div className={`${cls} sq-sellall`} style={colors} {...common}>
-        <div className="sq-small strong">SELL ALL</div>
-        <div className="sq-title">{stock.short}</div>
-        <div className="sq-small">AT ${lowestPrice(sq.stock)}/SH</div>
-        <div className="sq-move">
-          <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveLabel(sq.move)}
-        </div>
-        {children}
-      </div>
-    );
-  }
-
+  const sellAll = sq.kind === "sellAll";
+  const note = sellAll ? `AT $${lowestPrice(sq.stock)}/SH` : sq.limitOne ? "LIMIT 1 SHARE" : null;
   return (
-    <div className={cls} style={colors} {...common}>
-      {sq.entry && (
+    <div
+      className={`${cls} sq-co ${sellAll ? "sq-sellall" : ""}`}
+      style={{ ...style, backgroundColor: stock.color, color: stock.ink }}
+      {...common}
+    >
+      {sq.kind === "stock" && sq.entry && (
         <div className={`entry-arrow entry-arrow-${side}`} title="Shareholders' meeting entrance">
           <span>SHAREHOLDERS ENTER</span>
         </div>
       )}
-      <div className="sq-small">${sq.dividend} DIV</div>
+      <div className={`sq-small sq-label ${sellAll ? "strong" : ""}`}>
+        {sellAll ? "SELL ALL" : `$${sq.dividend} DIV`}
+      </div>
       <div className="sq-title">{stock.short}</div>
-      {sq.limitOne && <div className="sq-tiny">LIMIT 1 SHARE</div>}
+      {note && <div className="sq-note">{note}</div>}
       <div className="sq-move">
-        <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveLabel(sq.move)}
+        <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveText}
       </div>
       {children}
     </div>
@@ -305,11 +400,17 @@ function MeetingLane({
   laneIndex,
   landed,
   tokens,
+  bridged,
+  smallerSplits,
 }: {
   lane: Lane;
   laneIndex: number;
   landed: string | null;
   tokens: (key: string) => ReactNode;
+  /** Big Board: an avenue bridges the middle of the meeting, so the label goes either side of it. */
+  bridged?: boolean;
+  /** Bull & Bear: every split is one level smaller. */
+  smallerSplits?: boolean;
 }) {
   const box = LANE_BOX[lane.side];
   const cell = (base: [number, number], offset: number, span = 1) =>
@@ -327,22 +428,45 @@ function MeetingLane({
         <span className="lane-text">1 FOR 1</span>
         {tokens(key("end0"))}
       </div>
-      <div className={`lane-label ${box.vertical ? "lane-label-v" : ""}`} style={cell(box.outer, 1, 5)}>
-        <span className="lane-sub">
-          {a} <span aria-hidden>{box.vertical ? "↓" : "→"}</span>
-        </span>
-        <span className="lane-title">SHAREHOLDERS&apos; MEETING</span>
-        <span className="lane-sub">
-          <span aria-hidden>{box.vertical ? "↑" : "←"}</span> {b}
-        </span>
-      </div>
+      {bridged ? (
+        <>
+          <div
+            className={`lane-label bb-lane-label ${box.vertical ? "lane-label-v" : ""}`}
+            style={cell(box.outer, 1, 2)}
+          >
+            <span className="lane-sub">
+              {a} <span aria-hidden>{box.vertical ? "↓" : "→"}</span>
+            </span>
+            <span className="lane-title">MEETING</span>
+          </div>
+          <div
+            className={`lane-label bb-lane-label ${box.vertical ? "lane-label-v" : ""}`}
+            style={cell(box.outer, 4, 2)}
+          >
+            <span className="lane-title">MEETING</span>
+            <span className="lane-sub">
+              <span aria-hidden>{box.vertical ? "↑" : "←"}</span> {b}
+            </span>
+          </div>
+        </>
+      ) : (
+        <div className={`lane-label ${box.vertical ? "lane-label-v" : ""}`} style={cell(box.outer, 1, 5)}>
+          <span className="lane-sub">
+            {a} <span aria-hidden>{box.vertical ? "↓" : "→"}</span>
+          </span>
+          <span className="lane-title">SHAREHOLDERS&apos; MEETING</span>
+          <span className="lane-sub">
+            <span aria-hidden>{box.vertical ? "↑" : "←"}</span> {b}
+          </span>
+        </div>
+      )}
       <div className={cls("end1")} style={cell(box.outer, 6)}>
         <span className="lane-text">1 FOR 1</span>
         {tokens(key("end1"))}
       </div>
       {lane.splits.map((n, k) => (
         <div key={k} className={cls(`in${k}`, "lane-split")} style={cell(box.inner, k)}>
-          <span className="lane-text">{n} FOR 1</span>
+          <span className="lane-text">{splitValue(n, smallerSplits)} FOR 1</span>
           {tokens(key(`in${k}`))}
         </div>
       ))}
@@ -378,6 +502,100 @@ function CareerCorner({
         <br />${salary} SALARY
       </div>
       <div className="career-tokens">{children}</div>
+    </div>
+  );
+}
+
+// ---- Big Board ----
+
+/** The arrow pointing from each side's START into the board, along its avenue. */
+const INWARD: Record<Side, string> = { bottom: "↑", top: "↓", left: "→", right: "←" };
+
+/** Inner-grid [row, col] of avenue square `k` (0 = next to START) on each arm; the Exchange is [6, 6]. */
+const avenueCell = (side: Side, k: number): [number, number] =>
+  side === "top" ? [3 + k, 6] : side === "bottom" ? [9 - k, 6] : side === "left" ? [6, 3 + k] : [6, 9 - k];
+
+/** The bridge from each START over its meeting to the first avenue square. */
+const BRIDGE: Record<Side, [number, number, number, number]> = {
+  top: [0, 6, 3, 1],
+  bottom: [10, 6, 3, 1],
+  left: [6, 0, 1, 3],
+  right: [6, 10, 1, 3],
+};
+
+const SIDES: Side[] = ["top", "right", "bottom", "left"];
+
+function Avenues({ tokens }: { tokens: (key: string) => ReactNode }) {
+  return (
+    <>
+      {SIDES.map((side) => (
+        <div
+          key={`bridge-${side}`}
+          className={`bb-bridge ${side === "top" || side === "bottom" ? "bb-bridge-v" : "bb-bridge-h"}`}
+          style={at(...BRIDGE[side])}
+          aria-hidden
+        />
+      ))}
+      {SIDES.flatMap((side) =>
+        AVENUES[side].map((sq, k) => {
+          const stock = STOCKS[sq.stock];
+          return (
+            <div
+              key={`${side}-${k}`}
+              className={`sq bb-avenue bb-avenue-${side}`}
+              style={{ ...at(...avenueCell(side, k)), backgroundColor: stock.color, color: stock.ink }}
+            >
+              <div className="bb-av-div">${sq.dividend} DIV</div>
+              <div className="bb-av-name">{stock.short}</div>
+              <div className="bb-av-move">
+                <span className="bb-av-arrow">{INWARD[side]}</span> {moveLabel(sq.move)}
+              </div>
+              {tokens(`a-${side}-${k}`)}
+            </div>
+          );
+        }),
+      )}
+      <div className="sq bb-exchange" style={at(6, 6)}>
+        <div className="bb-x-title">EXCHANGE</div>
+        <div className="bb-x-arrows" aria-hidden>
+          ✣
+        </div>
+        <div className="bb-x-rule">PAY 5% OF WORTH</div>
+        {tokens("x")}
+      </div>
+    </>
+  );
+}
+
+/** The four boxes between the avenues: risers above the cross-avenue, fallers below (as on the tracker). */
+const QUADRANTS: { key: string; at: [number, number, number, number]; stocks: StockId[] }[] = [
+  { key: "tl", at: [3, 2, 3, 4], stocks: RISERS.slice(0, 2) },
+  { key: "tr", at: [3, 7, 3, 4], stocks: RISERS.slice(2) },
+  { key: "bl", at: [7, 2, 3, 4], stocks: FALLERS.slice(0, 2) },
+  { key: "br", at: [7, 7, 3, 4], stocks: FALLERS.slice(2) },
+];
+
+/**
+ * A stock's price on the Big Board: its name and price on a bar in its colour, filled as far as the
+ * price is up its ladder (short = cheap, full = dear), with a green or red arrow when it just moved.
+ */
+function PriceBar({ id, market, delta }: { id: StockId; market: number; delta: number }) {
+  const stock = STOCKS[id];
+  const before = Math.max(MARKET_MIN, Math.min(MARKET_MAX, market - delta));
+  const change = priceAt(id, market) - priceAt(id, before);
+  return (
+    <div
+      className="bb-bar"
+      style={{ "--c": stock.color, "--fill": `${pricePosition(id, market) * 100}%` } as CSSProperties}
+      aria-label={`${stock.name} $${priceAt(id, market)}`}
+    >
+      <span className="bb-bar-name">{stock.short}</span>
+      <span className="bb-bar-price">
+        {change !== 0 && (
+          <span className={`bb-bar-change ${change > 0 ? "up" : "down"}`}>{change > 0 ? "▲" : "▼"}</span>
+        )}
+        ${priceAt(id, market)}
+      </span>
     </div>
   );
 }
