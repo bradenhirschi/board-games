@@ -5,10 +5,11 @@ import type { Pos } from "./engine";
  * The Big Board: the classic ring plus two crosstown avenues. Each avenue runs from a START over
  * that side's shareholders' meeting (it doesn't connect to it) to the Exchange in the middle, and
  * on to the opposite START. Players choose their way at START and at the Exchange; everywhere else
- * they keep going the way they're heading. Going into the Exchange costs a share of net worth.
+ * they keep going the way they're heading. Heading up an avenue from START, toward the Exchange, costs a
+ * share of net worth.
  */
 
-/** The fee for going into the Exchange (passing through or landing): this share of net worth. */
+/** The Exchange fee, for stepping off START up an avenue toward the Exchange: this share of net worth. */
 export const EXCHANGE_FEE_RATE = 0.05;
 
 /** Where a token heads on an avenue: toward the Exchange ("in"), toward START ("out"), or out of the Exchange toward a side. */
@@ -36,11 +37,11 @@ export const exchangeFee = (worth: number) => Math.round(worth * EXCHANGE_FEE_RA
 /**
  * One step along an avenue (or from a START onto one, or out of the Exchange). Null when the step
  * is on the ring or in a meeting, which the classic rules handle. `from`: the side a token came
- * into the Exchange from.
+ * into the Exchange from. `toll`: the step goes off START up the avenue, which owes the Exchange fee.
  */
-export function avenueStep(pos: Pos, ave: Ave | undefined): { pos: Pos; ave: Ave; from?: Side } | null {
+export function avenueStep(pos: Pos, ave: Ave | undefined): { pos: Pos; ave: Ave; from?: Side; toll?: true } | null {
   if (pos.kind === "track" && ave === "in" && isStart(pos)) {
-    return { pos: { kind: "avenue", side: sideOf(pos.index) as Side, k: 0 }, ave: "in" };
+    return { pos: { kind: "avenue", side: sideOf(pos.index) as Side, k: 0 }, ave: "in", toll: true };
   }
   if (pos.kind === "avenue") {
     const last = AVENUES[pos.side].length - 1;
@@ -81,7 +82,7 @@ export function chooseWay(way: Way, dir: Dir): { dir: Dir; ave: Ave | undefined 
 
 /**
  * Where choosing `way` takes a token with `steps` to go, walking past meeting entrances, up to the end
- * of the move or the next junction. `exchange`: the walk goes into the Exchange (and owes its fee).
+ * of the move or the next junction. `toll`: the walk heads up an avenue from START (and owes the Exchange fee).
  */
 export function previewWay(
   pos: Pos,
@@ -89,25 +90,25 @@ export function previewWay(
   dir: Dir,
   steps: number,
   from?: Side,
-): { end: Pos; steps: number; junction: boolean; exchange: boolean } {
+): { end: Pos; steps: number; junction: boolean; toll: boolean } {
   const { dir: d, ave: ave0 } = chooseWay(way, dir);
   let ave = ave0;
   let at = pos;
-  let exchange = false;
+  let toll = false;
   for (let first = true; steps > 0; first = false) {
-    if (!first && waysAt(at, false, d, ave, from).length) return { end: at, steps, junction: true, exchange };
+    if (!first && waysAt(at, false, d, ave, from).length) return { end: at, steps, junction: true, toll };
     const next = avenueStep(at, ave);
     if (next) {
       at = next.pos;
       ave = next.ave;
       if (next.from) from = next.from;
-      if (at.kind === "exchange") exchange = true;
+      if (next.toll) toll = true;
     } else if (at.kind === "track") {
       at = { kind: "track", index: (at.index + (d === "cw" ? 1 : -1) + TRACK.length) % TRACK.length };
     } else break;
     steps--;
   }
-  return { end: at, steps, junction: false, exchange };
+  return { end: at, steps, junction: false, toll };
 }
 
 /** The screen arrow for each side's direction out of the Exchange, and into the board from each START. */

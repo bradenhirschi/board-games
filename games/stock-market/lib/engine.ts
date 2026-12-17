@@ -414,10 +414,10 @@ function apply(s: GameState, a: Action): boolean {
         p.pos = onAvenue.pos;
         ph.ave = onAvenue.ave;
         if (onAvenue.from) ph.from = onAvenue.from;
-        if (p.pos.kind === "exchange") {
+        if (onAvenue.toll) {
           const fee = exchangeFee(netWorth(p, s.market));
           ph.exchangeFee = (ph.exchangeFee ?? 0) + fee;
-          log(s, p.id, `goes into the Exchange: a $${fmt(fee)} fee (5% of net worth)`, "bad");
+          log(s, p.id, `heads up the avenue to the Exchange: a $${fmt(fee)} fee (5% of net worth)`, "bad");
         }
       } else if (pos.kind === "avenue" || pos.kind === "exchange") {
         return false;

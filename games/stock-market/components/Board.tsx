@@ -560,7 +560,7 @@ function Avenues({ tokens }: { tokens: (key: string) => ReactNode }) {
         <div className="bb-x-arrows" aria-hidden>
           ✣
         </div>
-        <div className="bb-x-rule">PAY 5% OF WORTH</div>
+        <div className="bb-x-rule">5% OF WORTH TO HEAD IN</div>
         {tokens("x")}
       </div>
     </>

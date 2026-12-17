@@ -274,7 +274,7 @@ function bestWalk(
         pos = next.pos;
         ave = next.ave;
         if (next.from) from = next.from;
-        if (pos.kind === "exchange") toll += exchangeFee(boardWorth(w, market));
+        if (next.toll) toll += exchangeFee(boardWorth(w, market));
         skipAt = null;
         continue;
       }

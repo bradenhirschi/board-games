@@ -44,9 +44,10 @@ plus two avenues across the middle, from START to START, crossing at **the Excha
 - **The avenues** bridge over the shareholders' meetings (no way in or out there) and have three company
   squares each, which work like the ring's (dividend, market move, buy as many as you like). A first guess,
   to be tuned after playtesting: every arm's moves add up to ±2.
-- **The Exchange** is only a crossroads: going into it (passing through or landing) costs 5% of net worth
-  (`EXCHANGE_FEE_RATE`), charged when you land, together with any fee there. Landing on it moves no
-  market and buys nothing.
+- **The Exchange fee:** stepping off START up an avenue costs 5% of net worth (`EXCHANGE_FEE_RATE`), once
+  for the whole trip (going on through the Exchange and out the other side costs nothing more), charged
+  when you land, together with any fee there. A turn that starts partway up an avenue owes nothing.
+- **The Exchange** is only a crossroads: landing on it moves no market and buys nothing.
 - **Prices** sit in the four boxes between the avenues, one bar per stock: the bar fills as the price climbs
   its ladder (short is cheap, full is dear), with a green or red arrow after a move. The dice move into the
   turn card on phones.
