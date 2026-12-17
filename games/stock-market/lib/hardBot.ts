@@ -153,6 +153,7 @@ function land(
   pos: Pos,
   toll = 0,
   trend?: Trend,
+  big = false,
 ): { w: Wallet; market: number; bargain: number; trend?: Trend } | null {
   const w: Wallet = { cash: start.cash, shares: { ...start.shares } };
   if (pos.kind === "lane" || pos.kind === "exchange") {
@@ -168,7 +169,7 @@ function land(
   let bargain = 0;
   switch (sq.kind) {
     case "start":
-      fee = START_FEE;
+      fee = big ? 0 : START_FEE;
       break;
     case "corner":
       fee = BROKER_FEE_PER_SHARE * STOCK_ORDER.reduce((n, id) => n + w.shares[id], 0);
@@ -193,7 +194,7 @@ function land(
 
 /** The bot's score for landing on `pos` (and, at depth 2, the rolls that follow). */
 function landingValue(start: Wallet, startMarket: number, pos: Pos, ctx: Context, toll = 0): number {
-  const after = land(start, startMarket, pos, toll, ctx.trend);
+  const after = land(start, startMarket, pos, toll, ctx.trend, ctx.big);
   if (!after) return ctx.think.brokeScore(worth(start, startMarket));
   if (ctx.depth <= 1) return ctx.think.score(worth(after.w, after.market) + after.bargain);
   // Deeper: buy what it would buy here, let the opponent move the market (if it watches), then roll again.
@@ -274,7 +275,7 @@ function bestWalk(
         pos = next.pos;
         ave = next.ave;
         if (next.from) from = next.from;
-        if (pos.kind === "exchange") toll += exchangeFee(boardWorth(w, market));
+        if (next.toll) toll += exchangeFee(boardWorth(w, market));
         skipAt = null;
         continue;
       }
@@ -377,7 +378,10 @@ function bestSale(p: Player, market: number, ctx: Context): { stock: StockId; qt
     const held = p.shares[id];
     if (held === 0) continue;
     const price = priceAt(id, market);
-    const cover = [Math.ceil((fee - p.cash) / (price + BROKER_FEE_PER_SHARE)), Math.ceil((START_FEE - p.cash) / price)];
+    const cover = [
+      Math.ceil((fee - p.cash) / (price + BROKER_FEE_PER_SHARE)),
+      Math.ceil(((ctx.big ? 0 : START_FEE) - p.cash) / price),
+    ];
     for (const qty of new Set([held, ...cover.filter((q) => q > 0 && q < held)])) {
       const v = rollValue({ cash: p.cash + qty * price, shares: { ...p.shares, [id]: held - qty } }, market, pos, ctx);
       if (v > best) {

@@ -195,6 +195,8 @@ export const playerColor = (i: number) => PLAYER_COLORS[i % PLAYER_COLORS.length
 export const MAX_PLAYERS = 32;
 export const MIN_PLAYERS = 2;
 export const START_FEE = 100;
+/** The fee for landing on START: none on the Big Board, where the only fee there is the avenue's. */
+export const startFee = (board: BoardKind | undefined) => (board === "big" ? 0 : START_FEE);
 export const BROKER_FEE_PER_SHARE = 10;
 /** Once a worker has this much they must start playing the market on their next turn. */
 export const WORK_CAP = 1000;
@@ -414,10 +416,10 @@ function apply(s: GameState, a: Action): boolean {
         p.pos = onAvenue.pos;
         ph.ave = onAvenue.ave;
         if (onAvenue.from) ph.from = onAvenue.from;
-        if (p.pos.kind === "exchange") {
+        if (onAvenue.toll) {
           const fee = exchangeFee(netWorth(p, s.market));
           ph.exchangeFee = (ph.exchangeFee ?? 0) + fee;
-          log(s, p.id, `goes into the Exchange: a $${fmt(fee)} fee (5% of net worth)`, "bad");
+          log(s, p.id, `heads up the avenue to the Exchange: a $${fmt(fee)} fee (5% of net worth)`, "bad");
         }
       } else if (pos.kind === "avenue" || pos.kind === "exchange") {
         return false;
@@ -593,12 +595,14 @@ function land(s: GameState) {
       sq.kind === "corner" || sq.kind === "sellAll" ? "loss" : undefined,
     );
   } else {
-    log(s, p.id, `lands on START`, undefined, "loss");
+    log(s, p.id, `lands on START`, undefined, startFee(s.board) ? "loss" : undefined);
   }
 
   switch (sq.kind) {
     case "start":
-      return settle(s, toll, START_FEE, "$100 START fee", null);
+      return startFee(s.board)
+        ? settle(s, toll, startFee(s.board), "$100 START fee", null)
+        : settle(s, toll, 0, "", null);
     case "corner":
       if (s.trend && s.simultaneous) {
         // Simultaneous turns: the round's moves all use the trend everyone saw; it flips at the end.

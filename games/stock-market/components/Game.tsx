@@ -1070,7 +1070,7 @@ function WayChoice({
               <span className="way-arrow">{arrow(way)}</span>
               <span className="way-text">
                 <span className="way-where">{where}</span>
-                {go.exchange && <span className="way-fee">${fmt(fee)} fee</span>}
+                {go.toll && <span className="way-fee">${fmt(fee)} fee</span>}
               </span>
             </button>
           );

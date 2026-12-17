@@ -68,11 +68,17 @@ describe("Big Board", () => {
     const sq = AVENUES.bottom[1];
     expect(s.players[0].pos).toEqual({ kind: "avenue", side: "bottom", k: 1 });
     expect(s.market).toBe(moveMarket(25, sq.move));
-    expect(s.phase).toMatchObject({ t: "afterRoll", buy: { stock: sq.stock, limited: false } });
+    // Heading up the avenue from START owes the Exchange fee, even short of the Exchange.
+    expect(s.players[0].cash).toBe(1000 - 1000 * EXCHANGE_FEE_RATE);
+    expect(s.phase).toMatchObject({
+      t: "afterRoll",
+      buy: { stock: sq.stock, limited: false },
+      fee: { amount: 50, reason: "Exchange fee" },
+    });
     if (s.phase.t === "afterRoll") expect(s.phase.buy!.price).toBe(priceAt(sq.stock, s.market));
   });
 
-  it("charges 5% of net worth for going into the Exchange, which buys nothing and moves no market", () => {
+  it("charges 5% of net worth for heading up the avenue; the Exchange buys nothing and moves no market", () => {
     const s = run(
       bigGame({ kind: "track", index: BOTTOM_START }),
       { type: "roll", dice: [2, 2] },
@@ -87,7 +93,7 @@ describe("Big Board", () => {
     expect(s.phase).toMatchObject({ t: "afterRoll", buy: null, fee: { amount: 50, reason: "Exchange fee" } });
   });
 
-  it("charges the fee for passing through too, and offers every way out but the way in", () => {
+  it("charges the fee once for the whole trip, and offers every way out of the Exchange but the way in", () => {
     let s = run(
       bigGame({ kind: "track", index: BOTTOM_START }),
       { type: "roll", dice: [3, 3] },
@@ -104,20 +110,23 @@ describe("Big Board", () => {
     expect(s.players[0].cash).toBe(950);
   });
 
-  it("adds the Exchange fee to a fee on the landing square", () => {
+  it("charges no START fee: the avenue's is the only fee at START", () => {
     // In from the bottom, straight across, out the top avenue and onto the top START: 4 + 4 = 8 steps.
     let s = run(
       bigGame({ kind: "track", index: BOTTOM_START }),
       { type: "roll", dice: [4, 4] },
-      {
-        type: "chooseWay",
-        way: "in",
-      },
+      { type: "chooseWay", way: "in" },
     );
     s = run(s, { type: "chooseWay", way: "top" });
     expect(s.players[0].pos).toEqual({ kind: "track", index: startOf("top") });
-    expect(s.players[0].cash).toBe(1000 - 50 - 100);
-    expect(s.phase).toMatchObject({ fee: { amount: 150, reason: "Exchange fee and START fee" } });
+    expect(s.players[0].cash).toBe(1000 - 50);
+    expect(s.phase).toMatchObject({ fee: { amount: 50, reason: "Exchange fee" } });
+    // Round the ring onto a START: nothing to pay.
+    s = run(bigGame({ kind: "track", index: BOTTOM_START - 2 }), { type: "roll", dice: [1, 1] });
+    expect(s.players[0].pos).toEqual({ kind: "track", index: BOTTOM_START });
+    expect(s.players[0].cash).toBe(1000);
+    expect(s.phase).toMatchObject({ t: "afterRoll", buy: null });
+    if (s.phase.t === "afterRoll") expect(s.phase.fee).toBeUndefined();
   });
 
   it("offers a turn onto the avenue when passing START on the ring, and both ways round coming off it", () => {
@@ -147,6 +156,14 @@ describe("Big Board", () => {
     expect(s.phase.t === "chooseWay" && s.phase.exchangeFee).toBeFalsy();
   });
 
+  it("charges nothing for going into the Exchange from partway up an avenue (the fee was paid at START)", () => {
+    const s = run(bigGame({ kind: "avenue", side: "bottom", k: 1 }), { type: "roll", dice: [1, 1] });
+    expect(s.players[0].pos).toEqual({ kind: "exchange" });
+    expect(s.players[0].cash).toBe(1000);
+    expect(s.phase).toMatchObject({ t: "afterRoll", buy: null });
+    if (s.phase.t === "afterRoll") expect(s.phase.fee).toBeUndefined();
+  });
+
   it("keeps the offer to buy when a player has to sell to pay the Exchange fee", () => {
     let s = bigGame({ kind: "track", index: BOTTOM_START }, 0);
     s.players[0].shares = { ...s.players[0].shares, GMILLS: 400 };
@@ -158,8 +175,13 @@ describe("Big Board", () => {
 
   it("previews where each way leads", () => {
     const at: Pos = { kind: "track", index: BOTTOM_START };
-    expect(previewWay(at, "in", "cw", 2)).toMatchObject({ end: { kind: "avenue", k: 1 }, exchange: false });
-    expect(previewWay(at, "in", "cw", 6)).toMatchObject({ end: { kind: "exchange" }, junction: true, exchange: true });
+    expect(previewWay(at, "in", "cw", 2)).toMatchObject({ end: { kind: "avenue", k: 1 }, toll: true });
+    expect(previewWay(at, "in", "cw", 6)).toMatchObject({ end: { kind: "exchange" }, junction: true, toll: true });
+    expect(previewWay({ kind: "exchange" }, "top", "cw", 2)).toMatchObject({
+      end: { kind: "avenue", side: "top" },
+      toll: false,
+    });
+    expect(previewWay(at, "cw", "cw", 2)).toMatchObject({ toll: false });
     expect(previewWay(at, "cw", "cw", 2)).toMatchObject({ end: { kind: "track", index: BOTTOM_START + 2 } });
     expect(sideOf(BOTTOM_START)).toBe("bottom");
   });

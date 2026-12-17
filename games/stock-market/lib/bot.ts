@@ -1,7 +1,7 @@
 import { START_SQUARES } from "./board";
 import {
   BROKER_FEE_PER_SHARE,
-  START_FEE,
+  startFee,
   canRoll,
   mustGoToMarket,
   totalShares,
@@ -88,7 +88,7 @@ export function botMove(state: GameState): BotMove | null {
       const offer = ph.buy;
       if (!offer || offer.bought > 0 || offer.max === 0) return { type: "endTurn" };
       // Keep enough back for a START fee and a broker fee on everything held.
-      const reserve = (START_FEE + BROKER_FEE_PER_SHARE * totalShares(p)) * style.reserve;
+      const reserve = (startFee(state.board) + BROKER_FEE_PER_SHARE * totalShares(p)) * style.reserve;
       const unit = offer.price + BROKER_FEE_PER_SHARE;
       const qty = offer.limited
         ? p.cash - offer.price >= reserve
