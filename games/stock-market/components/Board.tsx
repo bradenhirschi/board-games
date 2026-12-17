@@ -323,7 +323,7 @@ function TrackSquare({
 
   if (sq.kind === "corner") {
     return (
-      <div className={`${cls} sq-corner`} style={style} {...common}>
+      <div className={`${cls} sq-corner ${gridPos(index)[0] === 0 ? "sq-corner-top" : ""}`} style={style} {...common}>
         <div className="corner-pay">PAY</div>
         {trend && <div className="sq-small strong corner-flip">⇄ FLIP BULL/BEAR</div>}
         <div className="sq-small">BROKER FEE $10 / SHARE</div>
@@ -335,33 +335,27 @@ function TrackSquare({
     );
   }
 
+  // Company squares (buy or SELL ALL) share one grid, so each row lines up with the squares beside it:
+  // label and name from the top, then the note and the move from the bottom.
   const stock = STOCKS[sq.stock];
-  const colors = { ...style, backgroundColor: stock.color, color: stock.ink };
-
-  if (sq.kind === "sellAll") {
-    return (
-      <div className={`${cls} sq-sellall`} style={colors} {...common}>
-        <div className="sq-small strong">SELL ALL</div>
-        <div className="sq-title">{stock.short}</div>
-        <div className="sq-small">AT ${lowestPrice(sq.stock)}/SH</div>
-        <div className="sq-move">
-          <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveText}
-        </div>
-        {children}
-      </div>
-    );
-  }
-
+  const sellAll = sq.kind === "sellAll";
+  const note = sellAll ? `AT $${lowestPrice(sq.stock)}/SH` : sq.limitOne ? "LIMIT 1 SHARE" : null;
   return (
-    <div className={cls} style={colors} {...common}>
-      {sq.entry && (
+    <div
+      className={`${cls} sq-co ${sellAll ? "sq-sellall" : ""}`}
+      style={{ ...style, backgroundColor: stock.color, color: stock.ink }}
+      {...common}
+    >
+      {sq.kind === "stock" && sq.entry && (
         <div className={`entry-arrow entry-arrow-${side}`} title="Shareholders' meeting entrance">
           <span>SHAREHOLDERS ENTER</span>
         </div>
       )}
-      <div className="sq-small">${sq.dividend} DIV</div>
+      <div className={`sq-small sq-label ${sellAll ? "strong" : ""}`}>
+        {sellAll ? "SELL ALL" : `$${sq.dividend} DIV`}
+      </div>
       <div className="sq-title">{stock.short}</div>
-      {sq.limitOne && <div className="sq-tiny">LIMIT 1 SHARE</div>}
+      {note && <div className="sq-note">{note}</div>}
       <div className="sq-move">
         <span className="sq-arrow">{arrowFor(index, sq.dir)}</span> {moveText}
       </div>

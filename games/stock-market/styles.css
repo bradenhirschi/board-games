@@ -4276,14 +4276,21 @@ button.link {
 }
 .sq .mv {
   display: inline-block;
-  padding: 0.05cqw 0.45cqw;
+  padding: 0.2cqw 0.45cqw 0.15cqw;
   border-radius: 999px;
   background: #fff;
   color: var(--mv);
   box-shadow: 0 0 0 0.1cqw rgb(0 0 0 / 0.18);
   font-size: 1.05cqw;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1;
+}
+/* Trim the text box to the digits, so they sit in the middle of the pill whatever the font. */
+@supports (text-box: trim-both cap alphabetic) {
+  .sq .mv {
+    padding: 0.3cqw 0.45cqw;
+    text-box: trim-both cap alphabetic;
+  }
 }
 /* A stripe on each square's inner edge, so the bull and bear halves read at a glance. */
 .bb-up::after,
@@ -4312,23 +4319,6 @@ button.link {
 .sq-right.bb-down::after {
   inset: 0 auto 0 0;
   width: 1.1cqw;
-}
-/* Keep the square's text clear of its stripe. */
-.board .sq-bottom.bb-up,
-.board .sq-bottom.bb-down {
-  padding-top: 1.3cqw;
-}
-.board .sq-top.bb-up,
-.board .sq-top.bb-down {
-  padding-bottom: 1.3cqw;
-}
-.board .sq-left.bb-up,
-.board .sq-left.bb-down {
-  padding-right: 1.3cqw;
-}
-.board .sq-right.bb-up,
-.board .sq-right.bb-down {
-  padding-left: 1.3cqw;
 }
 .sq-corner.bb-up::after,
 .sq-corner.bb-down::after {
@@ -4372,4 +4362,70 @@ button.link {
   font-weight: 800;
   opacity: 0.75;
   white-space: nowrap;
+}
+
+/* ---------- Company squares: one grid, so rows line up along each side ---------- */
+
+/* Label and name from the top; the note (price or limit) and the move from the bottom. */
+.board .sq-co {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.15cqw;
+}
+.sq-co .sq-label {
+  grid-row: 1;
+}
+.sq-co .sq-title {
+  grid-row: 2;
+  line-height: 1.05;
+}
+.sq-co .sq-note {
+  grid-row: 4;
+}
+.sq-co .sq-move {
+  grid-row: 5;
+}
+/* "AT $15/SH" and "LIMIT 1 SHARE": one style. */
+.sq-note {
+  font-size: 0.6cqw;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+/* Every company square keeps the same room on its inner edge (for the meeting entrance tab and the
+   Bull & Bear stripe), whether or not it has one. */
+.board .sq-co.sq-bottom {
+  padding-top: 1.45cqw;
+}
+.board .sq-co.sq-top {
+  padding-bottom: 1.45cqw;
+}
+.board .sq-co.sq-left {
+  padding-right: 1.45cqw;
+}
+.board .sq-co.sq-right {
+  padding-left: 1.45cqw;
+}
+/* Corners keep their move at the bottom, in line with the squares beside them (the top corners leave the
+   same inner-edge room as the top row). */
+.board .sq-corner .corner-pay,
+.board .sq-corner .sq-move {
+  margin-top: auto;
+}
+.board .sq-corner-top {
+  padding-bottom: 1.45cqw;
+}
+/* The direction arrow and the market move, centred on one line. */
+.sq-move {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3cqw;
+  line-height: 1;
+}
+.sq-move .sq-arrow {
+  line-height: 1;
 }
